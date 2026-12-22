@@ -1,4 +1,11 @@
-# Op weg naar de eerste release van Nuviko
+# De eerste release van Nuviko
+
+**Uitgebracht op 22 december 2026: Nuviko 0.1.0** (github.com/Catelixs/Nuviko). Tegelijk: Curviko 1.4.1, Velieko 1.4.0 en
+Widiko 0.1.2. Echte proef gedaan met Velieko (installeren 1.3.3, bijwerken, terugzetten, verwijderen, en bijwerken naar
+de nieuwe 1.4.0). Nog te proberen: Nuviko zichzelf laten bijwerken bij 0.1.1.
+
+Nog open: de melding "Achtergrondonderdelen toegevoegd" van macOS komt na elke update terug, omdat de apps ad-hoc
+ondertekend zijn. Idee: één eigen (zelf gemaakt) ondertekeningscertificaat voor alle apps, eerst testen.
 
 Stand op 22 december 2026. Volgorde = de volgorde waarin we het doen.
 
