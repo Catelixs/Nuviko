@@ -372,6 +372,35 @@ struct NuvikoTests {
         #expect(WaveLine(from: 0.5, to: 0.2).path(in: CGRect(x: 0, y: 0, width: 100, height: 10)).isEmpty)
     }
 
+    @Test func growthNeverDropsAndOnlyCountsTotals() throws {
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        func ago(_ count: Int) -> String { day.string(from: Calendar.current.date(byAdding: .day, value: -count, to: Date())!) }
+        // Curviko was not answered two days ago: it keeps its count instead of falling to zero.
+        let history = DownloadHistory(testing: [ago(9): ["velieko": 10, "curviko": 5], ago(2): ["velieko": 12],
+                                                ago(1): ["velieko": 15, "curviko": 8], ago(0): ["velieko": 14, "curviko": 9]])
+        #expect(history.totals.map(\.downloads) == [15, 17, 23, 23])
+        #expect(history.perDay(nil).map(\.downloads) == [2, 6, 0])
+        #expect(history.perDay(nil).allSatisfy { $0.downloads >= 0 })
+        #expect(history.added(within: 7) == 8)
+        #expect(history.added("velieko", within: 7) == 4)
+        // A count that went down (a release was removed) is never shown as a negative number.
+        #expect(history.added("velieko", since: Calendar.current.date(byAdding: .day, value: -1, to: Date())!) == 0)
+        #expect(history.added(within: 30) == nil)
+
+        let utc = DateFormatter()
+        utc.locale = Locale(identifier: "en_US_POSIX")
+        utc.timeZone = TimeZone(identifier: "UTC")
+        utc.dateFormat = "yyyy-MM-dd"
+        let now = utc.date(from: "2026-12-23")!.addingTimeInterval(12 * 3600)
+        let visits = TrafficHistory(testing: ["2026-12-23": ["velieko": 4, "curviko": 1], "2026-12-17": ["velieko": 3], "2026-12-16": ["velieko": 100]])
+        #expect(visits.visitors(last: 7, now: now) == 8)
+        #expect(visits.visitors("velieko", last: 7, now: now) == 7)
+        #expect(visits.visitors("widiko", last: 7, now: now) == nil)
+        #expect(visits.perDay("curviko").map(\.visitors) == [1])
+    }
+
     @Test func everyTextHasADutchTranslation() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/Nuviko")
         var texts = Set<String>()

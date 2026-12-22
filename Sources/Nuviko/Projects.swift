@@ -46,6 +46,7 @@ final class Projects: ObservableObject {
         }
         stats.merge(fresh) { $1 }
         DownloadHistory.shared.record(fresh.mapValues(\.downloads))
+        TrafficHistory.shared.record(fresh.compactMapValues(\.traffic))
         local = await found
         isLoading = false
     }
@@ -118,6 +119,9 @@ final class DownloadHistory: ObservableObject {
         days = (try? JSONDecoder().decode([String: [String: Int]].self, from: Data(contentsOf: AppInfo.support.appendingPathComponent("downloads.json")))) ?? [:]
     }
 
+    /// For the tests: counts that are never saved.
+    init(testing days: [String: [String: Int]]) { self.days = days }
+
     func record(_ totals: [String: Int]) {
         guard !totals.isEmpty else { return }
         let today = Self.format.string(from: Date())
@@ -134,12 +138,96 @@ final class DownloadHistory: ObservableObject {
         let keys = days.keys.sorted()
         guard let newest = keys.last, let start = Calendar.current.date(byAdding: .day, value: -count, to: Date()) else { return nil }
         guard let before = keys.last(where: { $0 <= Self.format.string(from: start) }) else { return nil }
-        func total(_ key: String) -> Int { app.map { days[key]?[$0] ?? 0 } ?? days[key]?.values.reduce(0, +) ?? 0 }
-        return total(newest) - total(before)
+        return max(0, total(app, newest) - total(app, before))
+    }
+
+    /// Downloads added since a moment, for example since a version came out. Nil when there is no count from before it.
+    func added(_ app: String?, since date: Date) -> Int? {
+        let keys = days.keys.sorted(), mark = Self.format.string(from: date)
+        guard let newest = keys.last, let before = keys.last(where: { $0 <= mark }), before != newest else { return nil }
+        return max(0, total(app, newest) - total(app, before))
+    }
+
+    /// Downloads added on each counted day, compared with the count before it, oldest first. A day that was skipped
+    /// gives its downloads to the next day that was counted.
+    func perDay(_ app: String?) -> [(date: Date, downloads: Int)] {
+        let keys = days.keys.sorted()
+        return zip(keys, keys.dropFirst()).compactMap { before, key in
+            Self.format.date(from: key).map { ($0, max(0, total(app, key) - total(app, before))) }
+        }
+    }
+
+    /// The total on a day. An app GitHub did not answer for that day keeps its last count, so the total never drops
+    /// just because one question failed.
+    private func total(_ app: String?, _ key: String) -> Int {
+        if let app { return count(app, key) }
+        return Set(days.values.flatMap(\.keys)).reduce(0) { $0 + count($1, key) }
+    }
+
+    private func count(_ app: String, _ key: String) -> Int {
+        if let value = days[key]?[app] { return value }
+        return days.keys.filter { $0 < key }.sorted().last { days[$0]?[app] != nil }.flatMap { days[$0]?[app] } ?? 0
     }
 
     /// The total of all apps on each day that was counted, oldest first.
     var totals: [(date: Date, downloads: Int)] {
-        days.keys.sorted().compactMap { key in Self.format.date(from: key).map { ($0, days[key]?.values.reduce(0, +) ?? 0) } }
+        days.keys.sorted().compactMap { key in Self.format.date(from: key).map { ($0, total(nil, key)) } }
+    }
+}
+
+/// Visitors of each repository per day. GitHub only keeps 14 days; Nuviko with a token writes them down, so you can look
+/// further back. Only numbers per day, on this Mac: GitHub tells nobody who the visitors are.
+final class TrafficHistory: ObservableObject {
+    static let shared = TrafficHistory()
+
+    /// "2026-12-22" (UTC, as GitHub counts) → app id → visitors that day.
+    @Published private(set) var days: [String: [String: Int]]
+    private static var file: URL { AppInfo.support.appendingPathComponent("visitors.json") }
+
+    private static let format: DateFormatter = {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = TimeZone(identifier: "UTC")
+        format.dateFormat = "yyyy-MM-dd"
+        return format
+    }()
+
+    private init() {
+        days = (try? JSONDecoder().decode([String: [String: Int]].self, from: Data(contentsOf: Self.file))) ?? [:]
+    }
+
+    /// For the tests: counts that are never saved.
+    init(testing days: [String: [String: Int]]) { self.days = days }
+
+    func record(_ traffic: [String: GitHub.Traffic]) {
+        var changed = false
+        for (app, counted) in traffic {
+            for day in counted.daily {
+                let key = Self.format.string(from: day.date)
+                if days[key]?[app] != day.visitors { days[key, default: [:]][app] = max(0, day.visitors); changed = true }
+            }
+        }
+        guard changed else { return }
+        if days.count > 400 { for key in days.keys.sorted().prefix(days.count - 400) { days[key] = nil } }
+        try? FileManager.default.createDirectory(at: AppInfo.support, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(days).write(to: Self.file, options: .atomic)
+    }
+
+    /// Visitors in the last `count` days, today included. People who came on two days count twice. Nil without counts.
+    func visitors(_ app: String? = nil, last count: Int, now: Date = Date()) -> Int? {
+        guard let start = Calendar.current.date(byAdding: .day, value: -(count - 1), to: now) else { return nil }
+        let first = Self.format.string(from: start)
+        let keys = days.keys.filter { $0 >= first && (app == nil || days[$0]?[app!] != nil) }
+        guard !keys.isEmpty else { return nil }
+        return keys.reduce(0) { sum, key in sum + (app.map { days[key]?[$0] ?? 0 } ?? days[key]?.values.reduce(0, +) ?? 0) }
+    }
+
+    /// Visitors on each counted day, oldest first.
+    func perDay(_ app: String?) -> [(date: Date, visitors: Int)] {
+        days.keys.sorted().compactMap { key in
+            guard let date = Self.format.date(from: key) else { return nil }
+            if let app { return days[key]?[app].map { (date, $0) } }
+            return (date, days[key]?.values.reduce(0, +) ?? 0)
+        }
     }
 }

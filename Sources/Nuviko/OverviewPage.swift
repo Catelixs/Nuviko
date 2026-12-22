@@ -11,6 +11,7 @@ struct OverviewPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 totals
+                GrowthSection(hub: hub, projects: projects)
                 Heading(title: L("Apps")) {
                     if projects.isLoading { ProgressView().controlSize(.small) }
                     Button(L("Refresh")) { Task { await hub.check(); await projects.refresh() } }.disabled(projects.isLoading).controlSize(.small)

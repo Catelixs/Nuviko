@@ -5,11 +5,11 @@ import CryptoKit
 /// A recovery file for Nuviko: on a new Mac, or after a reinstall, the maker goes on where they were.
 /// Locked with a password of their own (PBKDF2 + AES-GCM); without it the file is only noise.
 ///
-/// In it: the settings, the update history, the counted downloads, the connected apps, the developer key and the
+/// In it: the settings, the update history, the counted downloads and visitors, the connected apps, the developer key and the
 /// GitHub token. Not in it: the log, caches, previous versions, the unlock code of this Mac (that only fits this Mac).
 enum Recovery {
     static let fileExtension = "nuvikoherstel"
-    static let files = ["settings.json", "history.json", "downloads.json", "links.json"]
+    static let files = ["settings.json", "history.json", "downloads.json", "visitors.json", "links.json"]
     private static let rounds = 300_000
 
     enum Problem: Error { case wrongPassword, notARecoveryFile, newerVersion }

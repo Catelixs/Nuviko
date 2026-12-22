@@ -88,7 +88,7 @@ struct RecoveryRows: View {
         }
         .sheet(item: $asks) { ask in sheet(ask) }
         Note(access.isUnlocked
-             ? L("Everything you need to go on with Nuviko on another Mac: settings, history, counted downloads, connected apps, your developer key and your GitHub token. Locked with a password of your own.")
+             ? L("Everything you need to go on with Nuviko on another Mac: settings, history, counted downloads and visitors, connected apps, your developer key and your GitHub token. Locked with a password of your own.")
              : L("Have a recovery file of Nuviko? Restore it to go on where you were."))
     }
 
@@ -102,7 +102,7 @@ struct RecoveryRows: View {
             Text(ask == .make ? L("Make a recovery file") : L("Restore a recovery file")).font(.headline)
             Text(ask == .make
                  ? L("Choose a password. Without it nobody can open the file, you neither: write it down somewhere safe.")
-                 : L("This replaces the settings, the history and the counted downloads of Nuviko on this Mac. Then Nuviko starts again."))
+                 : L("This replaces the settings, the history and the counted downloads and visitors of Nuviko on this Mac. Then Nuviko starts again."))
                 .font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
             SecureField(L("Password"), text: $password)
             if ask == .make { SecureField(L("Password again"), text: $again) }
