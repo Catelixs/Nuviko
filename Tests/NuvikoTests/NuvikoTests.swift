@@ -1,0 +1,360 @@
+import AppKit
+import CryptoKit
+import Testing
+@testable import Nuviko
+
+/// Works only in folders of its own, never with the real Applications folder or the user's settings.
+@Suite("Nuviko", .serialized)
+struct NuvikoTests {
+    private let work: URL
+
+    init() throws {
+        // Before anything reads it.
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("nuviko-test-home-\(ProcessInfo.processInfo.processIdentifier)")
+        setenv("NUVIKO_HOME", home.path, 1)
+        try #require(AppInfo.support.path == home.path)
+        work = FileManager.default.temporaryDirectory.appendingPathComponent("nuviko-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        setenv("NUVIKO_APPLICATIONS", work.appendingPathComponent("Applications").path, 1)
+    }
+
+    // MARK: Catalog
+
+    private func entry(_ id: String, repository: String, bundleID: String, name: String? = nil) -> CatalogApp {
+        CatalogApp(id: id, name: name ?? id.capitalized, bundleID: bundleID, repository: repository, slogan: ["en": "Hi"], summary: [:],
+                   minimumSystem: "13.0", symbol: "star", colours: ["#000000"])
+    }
+
+    @Test func builtInAppsAreTrusted() {
+        #expect(Catalog.builtIn.count == 5)
+        #expect(Catalog.builtIn.allSatisfy { $0.isTrusted })
+        #expect(Set(Catalog.builtIn.map(\.id)).count == Catalog.builtIn.count)
+    }
+
+    @Test func listFromGitHubCanOnlyAddAppsOfTheFamily() {
+        let merged = Catalog.merge([
+            entry("fakiko", repository: "catelixs/Fakiko", bundleID: "io.github.catelixs.fakiko"),
+            entry("evil", repository: "someone/Evil", bundleID: "io.github.catelixs.evil"),
+            entry("other", repository: "catelixs/Other", bundleID: "com.example.other"),
+            entry("slash", repository: "catelixs/Slash", bundleID: "io.github.catelixs.slash", name: "../Slash"),
+            entry("self", repository: "catelixs/Nuviko", bundleID: AppInfo.bundleID)
+        ])
+        #expect(merged.map(\.id) == Catalog.builtIn.map(\.id) + ["fakiko"])
+    }
+
+    @Test func listFromGitHubCannotRedirectAnApp() {
+        var changed = entry("curviko", repository: "catelixs/Elsewhere", bundleID: "io.github.catelixs.elsewhere")
+        changed.slogan = ["en": "New words"]
+        let curviko = Catalog.merge([changed]).first { $0.id == "curviko" }
+        #expect(curviko?.repository == "catelixs/Curviko")
+        #expect(curviko?.bundleID == "io.github.catelixs.curviko")
+        #expect(curviko?.slogan["en"] == "New words")
+        // What the list leaves out stays as it was built in.
+        #expect(curviko?.slogan["nl"] == "Maak je cursor van jezelf.")
+        #expect(curviko?.minimumSystem == "14.0")
+        #expect(curviko?.features["nl"]?.isEmpty == false)
+    }
+
+    @Test func hiddenAppsLeaveTheList() {
+        var hidden = Catalog.builtIn[0]
+        hidden.isHidden = true
+        #expect(!Catalog.merge([hidden]).contains { $0.id == hidden.id })
+    }
+
+    @Test func damagedEntriesAreSkipped() throws {
+        let json = #"{"apps": [{"id": "x"}, {"id": "dockiko", "name": "Dockiko", "bundleID": "io.github.catelixs.dockiko", "repository": "catelixs/Dockiko", "colours": 5}]}"#
+        let apps = try #require(Catalog.decode(Data(json.utf8)))
+        #expect(apps.map(\.id) == ["dockiko"])
+        #expect(apps[0].colours == ["#6C6BFF", "#B04CF0"])
+    }
+
+    @Test func catalogFileInTheProjectIsValid() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("catalog.json")
+        let apps = try #require(Catalog.decode(Data(contentsOf: file)))
+        #expect(apps.allSatisfy { $0.isTrusted })
+        #expect(Set(apps.map(\.id)).isSuperset(of: Catalog.builtIn.map(\.id)))
+        for app in apps where Catalog.builtIn.contains(where: { $0.id == app.id }) {
+            let built = Catalog.builtIn.first { $0.id == app.id }!
+            #expect(app.bundleID == built.bundleID && app.repository == built.repository, "\(app.id)")
+        }
+    }
+
+    // MARK: GitHub
+
+    private func answer(tag: String = "v1.4.0", asset: String = "Curviko.dmg", digest: String = "sha256:abc", draft: Bool = false) -> Data {
+        let json: [String: Any] = [
+            "tag_name": tag, "draft": draft, "published_at": "2026-12-01T10:00:00Z", "body": "**New:** things", "html_url": "https://github.com/catelixs/Curviko/releases/tag/v1.4.0",
+            "assets": [["name": "Curviko.dmg.sha256", "browser_download_url": "https://example.com/x", "digest": "sha256:000", "download_count": 1],
+                       ["name": asset, "browser_download_url": "https://github.com/catelixs/Curviko/releases/download/v1.4.0/\(asset)", "digest": digest, "download_count": 42]]
+        ]
+        return try! JSONSerialization.data(withJSONObject: json)
+    }
+
+    @Test func readsARelease() throws {
+        let release = try #require(GitHub.release(from: answer(), diskImage: "Curviko.dmg"))
+        #expect(release.version == "1.4.0")
+        #expect(release.digest == "abc")
+        #expect(release.downloads == 42)
+        #expect(release.date != nil)
+        #expect(release.download.lastPathComponent == "Curviko.dmg")
+    }
+
+    @Test func refusesReleasesItCannotCheck() {
+        #expect(GitHub.release(from: answer(asset: "Other.dmg"), diskImage: "Curviko.dmg") == nil)
+        #expect(GitHub.release(from: answer(digest: "md5:abc"), diskImage: "Curviko.dmg") == nil)
+        #expect(GitHub.release(from: answer(draft: true), diskImage: "Curviko.dmg") == nil)
+        #expect(GitHub.release(from: Data("nonsense".utf8), diskImage: "Curviko.dmg") == nil)
+    }
+
+    @Test func comparesVersions() {
+        #expect(GitHub.isNewer("1.10.0", than: "1.9.3"))
+        #expect(GitHub.isNewer("0.2", than: "0.1.9"))
+        #expect(!GitHub.isNewer("1.4.0", than: "1.4.0"))
+        #expect(!GitHub.isNewer("1.3.3", than: "1.4.0"))
+    }
+
+    @Test func releaseNotesAreReadable() {
+        #expect(String(ReleaseNotes.text("**Bold** text").characters) == "Bold text")
+        #expect(!String(ReleaseNotes.text("   ").characters).isEmpty)
+    }
+
+    // MARK: Projects
+
+    @Test func readsTheVersionFromEveryKindOfBuildScript() {
+        #expect(Projects.version(in: "set -e\nVERSION=\"0.1.0\"\nBUILD=\"1\"") == "0.1.0")
+        #expect(Projects.version(in: "  <key>CFBundleShortVersionString</key><string>1.4.0</string>") == "1.4.0")
+        #expect(Projects.version(in: "  <key>CFBundleShortVersionString</key>\n  <string>1.3.3</string>") == "1.3.3")
+        #expect(Projects.version(in: "echo nothing") == nil)
+    }
+
+    @Test func findsProjectsByBundleID() throws {
+        let folder = work.appendingPathComponent("Projects/LiveWallpaper/Scripts", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "VERSION=\"2.0.0\"\n<string>io.github.catelixs.velieko</string>".write(to: folder.appendingPathComponent("build-app.sh"), atomically: true, encoding: .utf8)
+        let found = Projects.scan(work.appendingPathComponent("Projects"), apps: Catalog.builtIn)
+        #expect(found.keys.sorted() == ["velieko"])
+        #expect(found["velieko"]?.version == "2.0.0")
+        #expect(found["velieko"]?.changes == nil)
+    }
+
+    // MARK: Installing
+
+    /// A tiny app that is signed like the apps of the family, in a disk image like theirs.
+    private func diskImage(bundleID: String, version: String, name: String = "Testiko") throws -> URL {
+        let stage = work.appendingPathComponent("stage-\(UUID().uuidString)", isDirectory: true)
+        let app = stage.appendingPathComponent("\(name).app/Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: app.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: app.appendingPathComponent("MacOS/\(name)"))
+        let info: NSDictionary = ["CFBundleIdentifier": bundleID, "CFBundleShortVersionString": version, "CFBundleExecutable": name, "CFBundlePackageType": "APPL", "CFBundleName": name]
+        info.write(to: app.appendingPathComponent("Info.plist"), atomically: true)
+        try Installer.run("/usr/bin/codesign", ["--force", "--sign", "-", stage.appendingPathComponent("\(name).app").path])
+        try FileManager.default.createSymbolicLink(at: stage.appendingPathComponent("Applications"), withDestinationURL: URL(fileURLWithPath: "/Applications"))
+        let image = work.appendingPathComponent("\(UUID().uuidString).dmg")
+        try Installer.run("/usr/bin/hdiutil", ["create", "-volname", name, "-srcfolder", stage.path, "-fs", "HFS+", "-format", "UDZO", "-quiet", image.path])
+        return image
+    }
+
+    private func scratch() throws -> URL {
+        let folder = work.appendingPathComponent("work-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    @Test func installsAndUpdatesAnApp() throws {
+        let id = "io.github.catelixs.testiko"
+        let first = try Installer.place(image: diskImage(bundleID: id, version: "1.0.0"), name: "Testiko", bundleID: id, version: "1.0.0", replacing: nil, work: scratch())
+        #expect(first.deletingLastPathComponent().path == Installer.destination.path)
+        #expect(Installer.version(of: first) == "1.0.0")
+        // No quarantine mark, so macOS opens it without its warning.
+        #expect(getxattr(first.path, "com.apple.quarantine", nil, 0, 0, 0) < 0)
+
+        let second = try Installer.place(image: diskImage(bundleID: id, version: "1.1.0"), name: "Testiko", bundleID: id, version: "1.1.0", replacing: first, work: scratch())
+        #expect(second.path == first.path)
+        #expect(Installer.version(of: second) == "1.1.0")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: Installer.destination.path).filter { $0.hasSuffix(".app") } == ["Testiko.app"])
+    }
+
+    @Test func refusesAnotherApp() throws {
+        let image = try diskImage(bundleID: "io.github.catelixs.other", version: "1.0.0")
+        #expect(throws: Installer.Problem.self) {
+            try Installer.place(image: image, name: "Testiko", bundleID: "io.github.catelixs.testiko", version: "1.0.0", replacing: nil, work: try scratch())
+        }
+        #expect(!FileManager.default.fileExists(atPath: Installer.destination.appendingPathComponent("Testiko.app").path))
+    }
+
+    // MARK: Going back
+
+    @Test func keepsThePreviousVersionAndPutsItBack() throws {
+        let id = "io.github.catelixs.backiko"
+        try? FileManager.default.removeItem(at: Installer.previousVersions)
+        let first = try Installer.place(image: diskImage(bundleID: id, version: "2.0", name: "Backiko"), name: "Backiko", bundleID: id, version: "2.0", replacing: nil, work: scratch())
+        #expect(Installer.previous("Backiko") == nil)
+        _ = try Installer.place(image: diskImage(bundleID: id, version: "2.1", name: "Backiko"), name: "Backiko", bundleID: id, version: "2.1", replacing: first, work: scratch())
+        #expect(Installer.previous("Backiko")?.version == "2.0")
+
+        // Back to 2.0, and 2.1 is kept in its place, so it can go forward again.
+        let back = try Installer.restorePrevious(name: "Backiko", bundleID: id, at: first)
+        #expect(Installer.version(of: back) == "2.0")
+        #expect(Installer.previous("Backiko")?.version == "2.1")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: Installer.previousVersions.path).filter { $0.hasPrefix("Backiko") }.count == 1)
+        // The kept one is a zip, never an app that macOS could open by mistake.
+        #expect(Installer.previous("Backiko")?.file.pathExtension == "zip")
+        #expect(throws: Installer.Problem.self) { try Installer.restorePrevious(name: "Nothingiko", bundleID: "io.github.catelixs.nothingiko", at: first) }
+    }
+
+    @Test func refusesAVersionThatCannotBeChecked() async {
+        let release = GitHub.Release(version: "0.9", download: URL(string: "https://github.com/catelixs/Curviko/releases/download/v0.9/Curviko.dmg")!,
+                                     digest: "", date: nil, notes: "", page: nil, downloads: 0)
+        await #expect(throws: Installer.Problem.self) {
+            _ = try await Installer.install(name: "Curviko", bundleID: "io.github.catelixs.curviko", release: release, replacing: nil)
+        }
+    }
+
+    // MARK: Developer Mode
+
+    @Test func logsNeverShowTheHomeFolder() {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let masked = Log.mask("Could not open \(home)/Applications/Curviko.app")
+        #expect(masked == "Could not open ~/Applications/Curviko.app")
+        #expect(!masked.contains(home))
+    }
+
+    @Test func picturesOnlyComeFromGitHub() {
+        var app = Catalog.builtIn[0]
+        app.screenshots = ["en": ["https://raw.githubusercontent.com/catelixs/Velieko/main/a.png", "http://raw.githubusercontent.com/b.png",
+                                  "https://example.com/c.png", "https://evilgithubusercontent.com.example.org/d.png"]]
+        #expect(app.screenshotURLs.map(\.lastPathComponent) == ["a.png"])
+    }
+
+    @Test func peopleOnlySeeTheirOwnPages() {
+        // The tests are not the dev build.
+        #expect(!AppInfo.isDeveloper)
+        #expect(Tab.visible == Tab.forEveryone)
+        #expect(!Tab.visible.contains { $0.isForDevelopers })
+    }
+
+    @Test func checksAnInstalledApp() throws {
+        let image = try diskImage(bundleID: "io.github.catelixs.testiko", version: "1.0")
+        let place = try Installer.place(image: image, name: "Testiko", bundleID: "io.github.catelixs.testiko", version: "1.0", replacing: nil, work: try scratch())
+        let app = entry("testiko", repository: "catelixs/Testiko", bundleID: "io.github.catelixs.testiko")
+        let checks = Diagnostics.validate(app, at: place, release: nil)
+        #expect(checks.first { $0.title == L("Right bundle ID") }?.passed == true)
+        #expect(checks.first { $0.title == L("Signature is intact") }?.passed == true)
+        #expect(checks.first { $0.title == L("No quarantine mark") }?.passed == true)
+        // The test folder is not an Applications folder.
+        #expect(checks.first { $0.title == L("In an Applications folder") }?.passed == false)
+    }
+
+    // MARK: Texts
+
+    // MARK: Developer access and recovery
+
+    @Test func requestCodesSurviveTyping() throws {
+        let raw = Data((0..<12).map { UInt8($0 * 21 & 255) })
+        #expect(Base32.decode(Base32.encode(raw)) == raw)
+        let machine = Data(repeating: 7, count: 32)
+        let code = DevAccess.request(machine: machine, nonce: "a1b2c3d4")
+        #expect(code.hasPrefix("NVK-"))
+        #expect(DevAccess.parse(code)?.prefix(8) == machine.prefix(8))
+        #expect(DevAccess.parse(code.lowercased()) != nil)
+        #expect(DevAccess.parse("NVK-ABCD") == nil)
+        #expect(DevAccess.parse("hello") == nil)
+    }
+
+    @Test func onlyTheMakerCanUnlockAndOnlyForThatMac() throws {
+        let key = Curve25519.Signing.PrivateKey()
+        let mine = Data(repeating: 1, count: 32), other = Data(repeating: 2, count: 32)
+        let request = DevAccess.request(machine: mine, nonce: "00112233")
+        let code = try #require(DevAccess.sign(request: request, key: key))
+        #expect(DevAccess.verify(request: request, code: code, key: key.publicKey, machine: mine))
+        // Someone else's Mac, a request of someone else, a different key, a changed code.
+        #expect(!DevAccess.verify(request: request, code: code, key: key.publicKey, machine: other))
+        #expect(!DevAccess.verify(request: DevAccess.request(machine: mine, nonce: "99999999"), code: code, key: key.publicKey, machine: mine))
+        #expect(!DevAccess.verify(request: request, code: code, key: Curve25519.Signing.PrivateKey().publicKey, machine: mine))
+        var bytes = try #require(Data(base64Encoded: code))
+        bytes[0] ^= 1
+        #expect(!DevAccess.verify(request: request, code: bytes.base64EncodedString(), key: key.publicKey, machine: mine))
+        #expect(!DevAccess.verify(request: request, code: "nonsense", key: key.publicKey, machine: mine))
+        // Without the key in the app, the test build is never unlocked.
+        #expect(!DevAccess.shared.isUnlocked)
+    }
+
+    @Test func aRecoveryFileOnlyOpensWithItsPassword() throws {
+        var contents = Recovery.Contents()
+        contents.made = Date(timeIntervalSince1970: 1_800_000_000)
+        contents.files = ["settings.json": Data("{\"a\":1}".utf8)]
+        contents.devKey = Curve25519.Signing.PrivateKey().rawRepresentation.base64EncodedString()
+        contents.token = "github_pat_test"
+        let sealed = try Recovery.seal(contents, password: "correct horse", rounds: 1000)
+        #expect(try Recovery.open(sealed, password: "correct horse") == contents)
+        #expect(!String(decoding: sealed, as: UTF8.self).contains("github_pat_test"))
+        #expect(throws: Recovery.Problem.wrongPassword) { try Recovery.open(sealed, password: "wrong") }
+        #expect(throws: Recovery.Problem.notARecoveryFile) { try Recovery.open(Data("{}".utf8), password: "correct horse") }
+    }
+
+    @Test func restoredFilesGoInPlaceAtTheNextStart() throws {
+        let files = FileManager.default
+        try files.createDirectory(at: Recovery.staging, withIntermediateDirectories: true)
+        try Data("[1]".utf8).write(to: Recovery.staging.appendingPathComponent("downloads.json"))
+        // Only the files of the list, nothing else that may have been put there.
+        try Data("x".utf8).write(to: Recovery.staging.appendingPathComponent("evil.json"))
+        try Data("old".utf8).write(to: AppInfo.support.appendingPathComponent("downloads.json"))
+        Recovery.applyStaged()
+        #expect(try Data(contentsOf: AppInfo.support.appendingPathComponent("downloads.json")) == Data("[1]".utf8))
+        #expect(!files.fileExists(atPath: AppInfo.support.appendingPathComponent("evil.json").path))
+        #expect(!files.fileExists(atPath: Recovery.staging.path))
+        #expect(Recovery.justRestored)
+        try? files.removeItem(at: AppInfo.support.appendingPathComponent("downloads.json"))
+    }
+
+    // MARK: Your own arrangement and styles
+
+    @Test func appsComeInYourOrderAndHiddenOnesStayOut() {
+        let settings = AppSettings.shared, before = settings.values
+        defer { settings.values = before }
+        let ids = Hub.shared.apps.map(\.id)
+        try? #require(ids.count >= 3)
+        settings.change { $0.appOrder = [ids[2], "unknown", ids[0]]; $0.hiddenApps = [ids[1]] }
+        #expect(Array(Hub.shared.ordered.map(\.id).prefix(3)) == [ids[2], ids[0], ids[1]])
+        #expect(!Hub.shared.arranged.contains { $0.id == ids[1] })
+        #expect(Hub.shared.ordered.count == ids.count)
+        settings.change { $0.appOrder = []; $0.hiddenApps = [] }
+        #expect(Hub.shared.arranged.map(\.id) == ids)
+    }
+
+    @Test func aSharedStyleOnlyBringsKnownValues() throws {
+        var values = Preferences()
+        values.uiTheme = .aurora
+        values.uiLook.corners = 20
+        let mine = SavedStyle(name: "Mine", from: values)
+        let read = try #require(SavedStyle.read(try mine.file()))
+        #expect(read.uiTheme == .aurora && read.uiLook.corners == 20 && read.name == "Mine")
+        #expect(read.id != mine.id)
+        // Made by someone else: strange colours, a name with a line break, numbers out of range.
+        let strange = Data("""
+        {"format":"nuviko-style","version":1,"style":{"name":"Hi\\nthere \(String(repeating: "x", count: 80))","uiTheme":"space",
+         "uiLook":{"accent":"javascript:alert(1)","colour":"red","corners":9999}}}
+        """.utf8)
+        let other = try #require(SavedStyle.read(strange))
+        #expect(other.uiLook.accent == UILook.theme && other.uiLook.colour == UILook().colour)
+        #expect(other.uiLook.corners == UILook.cornerRange.upperBound)
+        #expect(!other.name.contains("\n") && other.name.count <= SavedStyle.longestName)
+        #expect(SavedStyle.read(Data("{}".utf8)) == nil)
+        #expect(SavedStyle.read(Data(repeating: 32, count: 70_000)) == nil)
+    }
+
+    @Test func everyTextHasADutchTranslation() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/Nuviko")
+        var texts = Set<String>()
+        for file in try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil) where file.pathExtension == "swift" && file.lastPathComponent != "Localization.swift" {
+            let code = try String(contentsOf: file, encoding: .utf8)
+            for match in code.matches(of: #/\bL\("((?:[^"\\]|\\.)*)"/#) { texts.insert(String(match.1)) }
+        }
+        #expect(texts.count > 100)
+        for text in texts { #expect(Translations.dutch[text] != nil, "\(text)") }
+        for (english, dutch) in Translations.dutch {
+            #expect(texts.contains(english), "Not used: \(english)")
+            #expect(english.matches(of: #/%[@d]/#).map { String($0.0) } == dutch.matches(of: #/%[@d]/#).map { String($0.0) }, "\(english)")
+        }
+    }
+}

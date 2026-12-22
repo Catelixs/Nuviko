@@ -1,0 +1,441 @@
+import AppKit
+import Combine
+
+/// Which page the window shows.
+enum Tab: String, CaseIterable {
+    case home, library, updates, look, settings
+    /// Only in Developer Mode.
+    case developer, inspector, integrations, logs, releases
+
+    static let forEveryone: [Tab] = [.home, .library, .updates, .look, .settings]
+    static let forDevelopers: [Tab] = [.developer, .inspector, .integrations, .logs, .releases]
+
+    /// What the sidebar shows now.
+    static var visible: [Tab] { forEveryone + (AppInfo.showsDeveloper ? forDevelopers : []) }
+
+    var isForDevelopers: Bool { Self.forDevelopers.contains(self) }
+
+    var title: String {
+        switch self {
+        case .home: return L("Home")
+        case .library: return L("App Library")
+        case .updates: return L("Updates")
+        case .look: return L("App style")
+        case .settings: return L("Settings")
+        case .developer: return L("Dashboard")
+        case .inspector: return L("App Inspector")
+        case .integrations: return L("Integrations")
+        case .logs: return L("Logs")
+        case .releases: return L("Releases")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .home: return "house"
+        case .library: return "square.grid.2x2"
+        case .updates: return "arrow.down.circle"
+        case .look: return "paintpalette"
+        case .settings: return "gearshape"
+        case .developer: return "gauge.with.dots.needle.67percent"
+        case .inspector: return "magnifyingglass"
+        case .integrations: return "link"
+        case .logs: return "list.bullet.rectangle"
+        case .releases: return "shippingbox"
+        }
+    }
+}
+
+final class Navigation: ObservableObject {
+    static let shared = Navigation()
+    @Published var tab = Tab.home { didSet { if tab != .library { detail = nil } } }
+    /// The app whose page is open in the library.
+    @Published var detail: String?
+    /// The app the inspector looks at.
+    @Published var inspected: String?
+
+    func show(_ app: CatalogApp) {
+        tab = .library
+        detail = app.id
+    }
+}
+
+/// One finished install or update, for the history on the updates page.
+struct HistoryEntry: Codable, Identifiable, Equatable {
+    var id = UUID()
+    let date: Date
+    let app: String
+    let name: String
+    /// Nil for a new install.
+    let from: String?
+    let to: String
+    let succeeded: Bool
+}
+
+/// What Nuviko knows about one app.
+enum AppState: Equatable {
+    /// Still asking GitHub.
+    case checking
+    /// Nothing published yet.
+    case comingSoon
+    case notInstalled(GitHub.Release)
+    case upToDate(String)
+    case update(from: String, to: GitHub.Release)
+    /// Installed, but GitHub could not be asked.
+    case installed(String)
+    /// Needs a newer macOS.
+    case tooOld(String)
+    case unreachable
+
+    var isUpdate: Bool { if case .update = self { return true } else { return false } }
+}
+
+enum Activity: Equatable {
+    case downloading(Double), installing, quitting, removing
+}
+
+/// All apps of the family on this Mac and on GitHub, and what is being done with them.
+final class Hub: ObservableObject {
+    static let shared = Hub()
+
+    @Published private(set) var apps: [CatalogApp] = Catalog.load()
+    /// Where each app is on this Mac.
+    @Published private(set) var installed: [String: URL] = [:]
+    /// The version of each installed app, read once per scan instead of at every redraw.
+    @Published private(set) var versions: [String: String] = [:]
+    @Published private(set) var releases: [String: GitHub.Release] = [:]
+    /// Apps that have nothing on GitHub yet.
+    @Published private(set) var unpublished: Set<String> = []
+    @Published private(set) var activity: [String: Activity] = [:]
+    @Published private(set) var isChecking = false
+    @Published private(set) var lastCheck: Date?
+    @Published private(set) var isOffline = false
+    @Published var message: String?
+    /// What went wrong with an app the last time, in plain words, until it is tried again.
+    @Published private(set) var failures: [String: String] = [:]
+    /// When each app was last opened, as far as macOS and Nuviko know.
+    @Published private(set) var lastUsed: [String: Date] = [:]
+    @Published private(set) var history: [HistoryEntry] = Hub.loadHistory()
+
+    private var subscriptions = Set<AnyCancellable>()
+    private var timer: Timer?
+
+    private init() {}
+
+    func start() {
+        scan()
+        let workspace = NSWorkspace.shared.notificationCenter
+        // Apps that were installed, moved or removed by hand.
+        // Only when an app of the family starts or stops, or the Mac wakes; other apps do not matter here.
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification, NSWorkspace.didWakeNotification] {
+            workspace.publisher(for: name)
+                .filter { note in
+                    guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return true }
+                    return app.bundleIdentifier?.hasPrefix("io.github.catelixs.") == true
+                }
+                .debounce(for: .seconds(1), scheduler: DispatchQueue.main).sink { [weak self] _ in self?.scan() }.store(in: &subscriptions)
+        }
+        // Spotlight is not always quick to notice that an app was opened.
+        workspace.publisher(for: NSWorkspace.didLaunchApplicationNotification).receive(on: DispatchQueue.main).sink { [weak self] note in
+            guard let self, let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier,
+                  let app = self.apps.first(where: { $0.bundleID == id }) else { return }
+            self.lastUsed[app.id] = Date()
+            Log.debug(.integration, "\(app.name) was opened", app: app.id)
+        }.store(in: &subscriptions)
+        Log.info(.app, "Nuviko \(AppInfo.version) (\(AppInfo.build)) started\(AppInfo.isDeveloper ? ", developer access" : "")")
+        Task { await check(quietly: true) }
+        // Nuviko often stays in the menu bar for weeks.
+        timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in Task { await self?.check(quietly: true) } }
+        timer?.tolerance = 600
+    }
+
+    // MARK: - What there is
+
+    func state(_ app: CatalogApp) -> AppState {
+        let version = versions[app.id]
+        if let release = releases[app.id] {
+            guard let version else { return app.runsOnThisMac ? .notInstalled(release) : .tooOld(app.minimumSystem) }
+            return GitHub.isNewer(release.version, than: version) && app.runsOnThisMac ? .update(from: version, to: release) : .upToDate(version)
+        }
+        if let version { return isChecking && lastCheck == nil ? .checking : .installed(version) }
+        if unpublished.contains(app.id) { return .comingSoon }
+        return isChecking || lastCheck == nil ? .checking : .unreachable
+    }
+
+    var updates: [CatalogApp] { apps.filter { state($0).isUpdate } }
+    /// The updates "Update all" does: not the apps that were put back on purpose.
+    var allowedUpdates: [CatalogApp] { updates.filter { AppSettings.shared.values.held[$0.id] == nil } }
+    var installedApps: [CatalogApp] { apps.filter { installed[$0.id] != nil } }
+
+    /// Looks where the apps are. Only copies in an Applications folder count: builds and disk images do not.
+    func scan() {
+        var found: [String: URL] = [:]
+        for app in apps {
+            if let url = Self.locate(app.bundleID) { found[app.id] = url }
+        }
+        if found != installed {
+            for (id, url) in found where installed[id] != url { Log.debug(.app, "Found at \(Log.mask(url))", app: id) }
+            installed = found
+        }
+        let read = found.compactMapValues(Installer.version)
+        if read != versions { versions = read }
+        // An update that failed here may have worked elsewhere, such as in the app itself.
+        for (id, _) in failures {
+            guard let app = apps.first(where: { $0.id == id }) else { failures[id] = nil; continue }
+            if found[id] != nil && !state(app).isUpdate { failures[id] = nil }
+        }
+        for (id, url) in found {
+            if let used = Self.lastOpened(url), used > (lastUsed[id] ?? .distantPast) { lastUsed[id] = used }
+        }
+    }
+
+    /// The installed apps, the one opened last first.
+    var recentlyUsed: [CatalogApp] {
+        let hidden = Set(AppSettings.shared.values.hiddenApps)
+        return installedApps.filter { !hidden.contains($0.id) }.sorted { (lastUsed[$0.id] ?? .distantPast) > (lastUsed[$1.id] ?? .distantPast) }
+    }
+
+    /// All apps in your own order, hidden ones too.
+    var ordered: [CatalogApp] {
+        let order = AppSettings.shared.values.appOrder
+        let place = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return apps.enumerated().sorted { a, b in
+            switch (place[a.element.id], place[b.element.id]) {
+            case let (x?, y?): return x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return a.offset < b.offset
+            }
+        }.map(\.element)
+    }
+
+    /// What the library and Home show: your order, without the apps you hid.
+    var arranged: [CatalogApp] {
+        let hidden = Set(AppSettings.shared.values.hiddenApps)
+        return ordered.filter { !hidden.contains($0.id) }
+    }
+
+    private static func lastOpened(_ app: URL) -> Date? {
+        guard let item = MDItemCreateWithURL(nil, app as CFURL) else { return nil }
+        return MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date
+    }
+
+    static func locate(_ bundleID: String) -> URL? {
+        let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path
+        var places = ["/Applications", home]
+        #if DEBUG
+        if let test = ProcessInfo.processInfo.environment["NUVIKO_APPLICATIONS"] { places = [test] }
+        #endif
+        let all = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleID).filter { url in places.contains { url.path.hasPrefix($0 + "/") } }
+        // Launch Services also knows copies that were removed meanwhile.
+        let present = all.filter { FileManager.default.fileExists(atPath: $0.path) && Installer.identifier(of: $0) == bundleID }
+        if let first = present.first { return present.max { (Installer.version(of: $0) ?? "0").compare(Installer.version(of: $1) ?? "0", options: .numeric) == .orderedAscending } ?? first }
+        // Launch Services may not have seen a copy that was just put there.
+        for place in places {
+            guard let items = try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: place), includingPropertiesForKeys: nil) else { continue }
+            if let app = items.first(where: { $0.pathExtension == "app" && Installer.identifier(of: $0) == bundleID }) { return app }
+        }
+        return nil
+    }
+
+    /// Asks GitHub for the newest list and the newest version of every app.
+    @MainActor func check(quietly: Bool = false) async {
+        guard !isChecking else { return }
+        if quietly && (!AppSettings.shared.values.checksForUpdates || SafeStart.isOn) { return }
+        isChecking = true
+        Log.info(.update, quietly ? "Checking for new versions (automatic)" : "Checking for new versions")
+        if let fresh = await Catalog.fetch(), fresh != apps { apps = fresh; scan() }
+        scan()
+        var found: [String: GitHub.Release] = [:], none: Set<String> = [], failed = false, pause: Date?? = nil
+        await withTaskGroup(of: (String, GitHub.Release?, Bool, Date??).self) { group in
+            for app in apps {
+                group.addTask {
+                    do { return (app.id, try await GitHub.latest(app.repository, diskImage: app.diskImage), true, nil) } catch {
+                        Log.warning(.update, "GitHub could not be asked", app: app.id, detail: Log.describe(error))
+                        // GitHub allows 60 questions an hour without an account.
+                        if case let GitHub.Problem.limit(reset) = error { return (app.id, nil, false, .some(reset)) }
+                        return (app.id, nil, false, nil)
+                    }
+                }
+            }
+            for await (id, release, answered, limit) in group {
+                if let release { found[id] = release } else if answered { none.insert(id) } else { failed = true }
+                if let limit { pause = limit }
+            }
+        }
+        // What could not be asked keeps what was known.
+        for (id, release) in releases where found[id] == nil && !none.contains(id) { found[id] = release }
+        releases = found
+        unpublished = none
+        isOffline = failed && found.isEmpty
+        lastCheck = Date()
+        isChecking = false
+        Log.info(.update, "Checked: " + apps.map { app in "\(app.name) \(found[app.id]?.version ?? (none.contains(app.id) ? "unpublished" : "?"))" }.joined(separator: ", ")
+                 + (updates.isEmpty ? "; no updates" : "; updates for " + updates.map(\.name).joined(separator: ", ")))
+        if !quietly && failed {
+            if let pause { message = pause.map { L("GitHub wants a break until %@.", $0.time) } ?? L("GitHub wants a short break.") }
+            else { message = L("Could not ask GitHub. Are you online?") }
+        }
+        await AppIcons.fetchMissing(apps)
+        if quietly && AppSettings.shared.values.updatesAutomatically { await updateQuietly() }
+    }
+
+    // MARK: - Doing things
+
+    /// The newest version, or `chosen`: an older one from the version history.
+    @MainActor func install(_ app: CatalogApp, version chosen: GitHub.Release? = nil) async {
+        guard activity[app.id] == nil, let release = chosen ?? releases[app.id] else { return }
+        let isOlder = chosen.map { new in versions[app.id].map { GitHub.isNewer($0, than: new.version) } ?? false } ?? false
+        let existing = installed[app.id]
+        let old = existing.flatMap(Installer.version)
+        let wasOpen = existing.map { Installer.isRunning(app.bundleID, at: $0) } ?? false
+        failures[app.id] = nil
+        let category: Log.Category = existing == nil ? .install : .update
+        Log.info(category, existing == nil ? "Install \(release.version) started" : "Update \(old ?? "?") → \(release.version) started", app: app.id)
+        if existing != nil && wasOpen {
+            activity[app.id] = .quitting
+            Log.info(category, "Asking the app to quit", app: app.id)
+            guard await Installer.quit(app.bundleID, at: existing) else {
+                activity[app.id] = nil
+                fail(app, category, Installer.Problem.stillOpen(app.name), from: old, to: release.version)
+                return
+            }
+        }
+        activity[app.id] = .downloading(0)
+        do {
+            let place = try await Installer.install(name: app.name, bundleID: app.bundleID, release: release, replacing: existing) { [weak self] part in
+                if case .downloading = self?.activity[app.id] { self?.activity[app.id] = part < 1 ? .downloading(part) : .installing }
+            }
+            activity[app.id] = nil
+            scan()
+            Log.info(category, "Done: \(release.version) is at \(Log.mask(place))", app: app.id)
+            record(app, from: old, to: release.version, succeeded: true)
+            // Back to an older one: it stays there until you update it yourself. The newest one: it updates by itself again.
+            AppSettings.shared.change { $0.held[app.id] = isOlder ? release.version : nil }
+            if existing == nil {
+                message = L("%@ is installed. Have fun!", app.name)
+                Installer.reopen(place, inBackground: false)
+            } else {
+                message = L("%@ is updated to version %@.", app.name, release.version)
+                if wasOpen { Installer.reopen(place, inBackground: true) }
+            }
+        } catch {
+            activity[app.id] = nil
+            fail(app, category, error, from: old, to: release.version)
+            if wasOpen, let existing { Installer.reopen(existing, inBackground: true) }
+        }
+    }
+
+    /// Plain words for the user, the details for the logs.
+    @MainActor private func fail(_ app: CatalogApp, _ category: Log.Category, _ error: Error, from old: String?, to new: String) {
+        let words = (error as? LocalizedError)?.errorDescription ?? L("Something went wrong. Try the download from GitHub.")
+        failures[app.id] = words
+        message = words
+        Log.error(category, "Failed: \(old ?? "new") → \(new)", app: app.id, error: error)
+        record(app, from: old, to: new, succeeded: false)
+    }
+
+    private func record(_ app: CatalogApp, from old: String?, to new: String, succeeded: Bool) {
+        history.insert(HistoryEntry(date: Date(), app: app.id, name: app.name, from: old, to: new, succeeded: succeeded), at: 0)
+        if history.count > 200 { history.removeLast(history.count - 200) }
+        try? FileManager.default.createDirectory(at: AppInfo.support, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(history).write(to: Self.historyFile, options: .atomic)
+    }
+
+    private static var historyFile: URL { AppInfo.support.appendingPathComponent("history.json") }
+    private static func loadHistory() -> [HistoryEntry] { (try? JSONDecoder().decode([HistoryEntry].self, from: Data(contentsOf: historyFile))) ?? [] }
+
+    func clearHistory() {
+        history = []
+        try? FileManager.default.removeItem(at: Self.historyFile)
+    }
+
+    @MainActor func updateAll() async {
+        // An app that was put back stays where it is; its own Update button still works.
+        for app in updates where AppSettings.shared.values.held[app.id] == nil { await install(app) }
+        if updates.isEmpty, message == nil { message = L("All your apps are up to date.") }
+    }
+
+    /// Only apps that are not open, so nobody is interrupted.
+    @MainActor private func updateQuietly() async {
+        for app in updates where !Installer.isRunning(app.bundleID, at: installed[app.id]) && AppSettings.shared.values.held[app.id] == nil { await install(app) }
+    }
+
+    /// Puts back the version that was there before the last update, from this Mac; no download needed.
+    @MainActor func restorePrevious(_ app: CatalogApp) async {
+        guard activity[app.id] == nil, let current = installed[app.id], let kept = Installer.previous(app.name) else { return }
+        let old = versions[app.id], wasOpen = Installer.isRunning(app.bundleID, at: current)
+        failures[app.id] = nil
+        Log.info(.install, "Putting back \(kept.version) in place of \(old ?? "?")", app: app.id)
+        activity[app.id] = .quitting
+        guard await Installer.quit(app.bundleID, at: current) else {
+            activity[app.id] = nil
+            fail(app, .install, Installer.Problem.stillOpen(app.name), from: old, to: kept.version)
+            return
+        }
+        activity[app.id] = .installing
+        do {
+            let place = try await Task.detached { try Installer.restorePrevious(name: app.name, bundleID: app.bundleID, at: current) }.value
+            activity[app.id] = nil
+            scan()
+            record(app, from: old, to: kept.version, succeeded: true)
+            let isOlder = old.map { GitHub.isNewer($0, than: kept.version) } ?? false
+            AppSettings.shared.change { $0.held[app.id] = isOlder ? kept.version : nil }
+            message = L("%@ is back to version %@.", app.name, kept.version)
+            if wasOpen { Installer.reopen(place, inBackground: true) }
+        } catch {
+            activity[app.id] = nil
+            fail(app, .install, error, from: old, to: kept.version)
+            if wasOpen { Installer.reopen(current, inBackground: true) }
+        }
+    }
+
+    /// Lets an app that was put back update by itself again.
+    func release(_ app: CatalogApp) {
+        AppSettings.shared.change { $0.held[app.id] = nil }
+        Log.info(.update, "Updates by itself again", app: app.id)
+    }
+
+    func open(_ app: CatalogApp) {
+        guard let url = installed[app.id] else { return }
+        Installer.reopen(url, inBackground: false)
+        lastUsed[app.id] = Date()
+    }
+
+    func showInFinder(_ app: CatalogApp) {
+        guard let url = installed[app.id] else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    /// Moves the app to the Trash, and its settings too when asked. Everything can be taken back out of the Trash.
+    @MainActor func remove(_ app: CatalogApp, withSettings: Bool) async {
+        guard activity[app.id] == nil, let url = installed[app.id] else { return }
+        activity[app.id] = .quitting
+        Log.info(.install, withSettings ? "Remove with settings" : "Remove, settings stay", app: app.id)
+        guard await Installer.quit(app.bundleID, at: url) else {
+            activity[app.id] = nil
+            message = Installer.Problem.stillOpen(app.name).errorDescription
+            Log.warning(.install, "Not removed: the app did not quit", app: app.id)
+            return
+        }
+        activity[app.id] = .removing
+        failures[app.id] = nil
+        var trash = [url]
+        if withSettings {
+            // Settings and the cache; files the user made, such as Velieko's videos, stay where they are.
+            let cache = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/\(app.name)", isDirectory: true)
+            trash += [app.support, cache].filter { FileManager.default.fileExists(atPath: $0.path) }
+        }
+        do {
+            _ = try await NSWorkspace.shared.recycle(trash)
+            if withSettings { try? Installer.run("/usr/bin/defaults", ["delete", app.bundleID]) }
+            message = L("%@ is in the Trash.", app.name)
+            Log.info(.install, "Moved to the Trash", app: app.id)
+        } catch {
+            message = L("%@ could not be moved to the Trash.", app.name)
+            Log.error(.install, "Could not move to the Trash", app: app.id, error: error)
+        }
+        activity[app.id] = nil
+        scan()
+    }
+}

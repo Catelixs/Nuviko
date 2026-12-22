@@ -1,0 +1,10 @@
+{
+  "_comment": "Nuviko knows these apps already. Here you can add new apps of catelixs, change texts, or hide an app with \"isHidden\": true.",
+  "apps": [
+    { "id": "velieko", "name": "Velieko", "bundleID": "io.github.catelixs.velieko", "repository": "catelixs/Velieko" },
+    { "id": "curviko", "name": "Curviko", "bundleID": "io.github.catelixs.curviko", "repository": "catelixs/Curviko" },
+    { "id": "widiko", "name": "Widiko", "bundleID": "io.github.catelixs.widiko", "repository": "catelixs/Widiko" },
+    { "id": "ikooniko", "name": "Ikooniko", "bundleID": "io.github.catelixs.ikooniko", "repository": "catelixs/Ikooniko" },
+    { "id": "dockiko", "name": "Dockiko", "bundleID": "io.github.catelixs.dockiko", "repository": "catelixs/Dockiko" }
+  ]
+}

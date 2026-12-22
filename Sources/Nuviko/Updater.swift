@@ -1,0 +1,175 @@
+import AppKit
+import SwiftUI
+
+/// Looks on GitHub for a newer Nuviko, at most once a day, and installs it when you ask for it. Nothing about the
+/// user or the Mac is sent.
+enum Updater {
+    typealias Release = GitHub.Release
+    enum Result { case newer(Release), upToDate, failed }
+    private static let lastCheckKey = "lastUpdateCheck"
+
+    /// Whether it is time to look again.
+    static var isDue: Bool {
+        let last = UserDefaults.standard.object(forKey: lastCheckKey) as? Date ?? .distantPast
+        return Bundle.main.bundleIdentifier == AppInfo.bundleID && (Date().timeIntervalSince(last) > 86_400 || Date() < last)
+    }
+
+    static func check(_ completion: @escaping (Result) -> Void) {
+        Task {
+            let result: Result
+            do {
+                let release = try await GitHub.latest(AppInfo.repository, diskImage: "\(AppInfo.name).dmg")
+                UserDefaults.standard.set(Date(), forKey: lastCheckKey)
+                result = release.map { GitHub.isNewer($0.version, than: AppInfo.version) ? .newer($0) : .upToDate } ?? .upToDate
+            } catch {
+                result = .failed
+                Log.warning(.update, "Could not look for a new Nuviko", detail: Log.describe(error))
+            }
+            if case let .newer(release) = result { Log.info(.update, "Nuviko \(release.version) is available") }
+            await MainActor.run { completion(result) }
+        }
+    }
+
+    /// False when the app cannot replace itself: it runs from the disk image, or
+    /// is in a folder that belongs to someone else.
+    static var canInstall: Bool {
+        !AppInfo.isRunningFromDownload && Bundle.main.bundlePath.hasSuffix(".app")
+            && FileManager.default.isWritableFile(atPath: Bundle.main.bundleURL.deletingLastPathComponent().path)
+    }
+
+    /// Puts the new version in place of this one. The current app stays as it is
+    /// until the new one has been checked completely.
+    static func install(_ release: Release) async throws {
+        Log.info(.update, "Updating Nuviko to \(release.version)")
+        do {
+            _ = try await Installer.install(name: AppInfo.name, bundleID: AppInfo.bundleID, release: release, replacing: Bundle.main.bundleURL)
+        } catch {
+            Log.error(.update, "Nuviko could not update itself", error: error)
+            throw error
+        }
+    }
+
+    /// Opens the new version as soon as this one has stopped.
+    static func reopenAfterQuit(withWindow: Bool) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", "while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; if [ \"$2\" = 1 ]; then open \"$1\" --args --window; else open -g \"$1\" --args --background; fi",
+                             "\(ProcessInfo.processInfo.processIdentifier)", Bundle.main.bundlePath, withWindow ? "1" : "0"]
+        try? process.run()
+    }
+}
+
+/// What the window and the menu show about new versions.
+final class Updates: ObservableObject {
+    static let shared = Updates()
+    enum State: Equatable { case unknown, checking, latest, failed, available(Updater.Release), installing }
+
+    @Published private(set) var state = State.unknown
+    private var timer: Timer?
+
+    var available: Updater.Release? { if case let .available(release) = state { return release } else { return nil } }
+
+    func start() {
+        checkQuietly()
+        // The app often stays open for weeks.
+        timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.checkQuietly() }
+        timer?.tolerance = 600
+    }
+
+    private func checkQuietly() {
+        guard AppSettings.shared.values.checksForUpdates, Updater.isDue, !AppInfo.isTest, !SafeStart.isOn else { return }
+        Updater.check { [weak self] in if case let .newer(release) = $0, self?.state != .installing { self?.state = .available(release) } }
+    }
+
+    func check() {
+        guard state != .checking, state != .installing else { return }
+        state = .checking
+        Updater.check { [weak self] in
+            switch $0 {
+            case .newer(let release): self?.state = .available(release)
+            case .upToDate: self?.state = .latest
+            case .failed: self?.state = .failed
+            }
+        }
+    }
+
+    func install(_ release: Updater.Release) {
+        guard state != .installing else { return }
+        guard Updater.canInstall else { NSWorkspace.shared.open(AppInfo.releasesPage); return }
+        state = .installing
+        Task.detached(priority: .userInitiated) { [weak self] in
+            var worked = true
+            // Updater.install writes what went wrong in the log.
+            do { try await Updater.install(release) } catch { worked = false }
+            await self?.installed(release, worked)
+        }
+    }
+
+    /// Puts back the Nuviko from before the last update, and starts it.
+    func restorePrevious() {
+        guard state != .installing, Updater.canInstall else { return }
+        state = .installing
+        Task.detached(priority: .userInitiated) {
+            do {
+                _ = try Installer.restorePrevious(name: AppInfo.name, bundleID: AppInfo.bundleID, at: Bundle.main.bundleURL)
+                await MainActor.run {
+                    // Back on an older Nuviko: it does not install the newer one again by itself, it only tells.
+                    UserDefaults.standard.set(Date(), forKey: "lastUpdateCheck")
+                    if !AppInfo.isTest { Updater.reopenAfterQuit(withWindow: NSApp.activationPolicy() == .regular) }
+                    NSApp.terminate(nil)
+                }
+            } catch {
+                Log.error(.update, "Could not put back the previous Nuviko", error: error)
+                await MainActor.run {
+                    Updates.shared.state = .unknown
+                    Hub.shared.message = (error as? LocalizedError)?.errorDescription
+                }
+            }
+        }
+    }
+
+    @MainActor private func installed(_ release: Updater.Release, _ worked: Bool) {
+        guard worked else {
+            state = .available(release)
+            Hub.shared.message = L("The update did not work; you can download it yourself.")
+            NSWorkspace.shared.open(AppInfo.releasesPage)
+            return
+        }
+        if !AppInfo.isTest { Updater.reopenAfterQuit(withWindow: NSApp.activationPolicy() == .regular) }
+        NSApp.terminate(nil)
+    }
+}
+
+/// The version, and what can be done about it, in the settings.
+struct UpdateSettings: View {
+    @ObservedObject private var updates = Updates.shared
+    @ObservedObject private var settings = AppSettings.shared
+
+    var body: some View {
+        Row(L("Version")) {
+            HStack(spacing: 8) {
+                switch updates.state {
+                case .unknown: EmptyView()
+                case .checking: Text(L("Checking…"))
+                case .latest: Label(L("You have the latest version"), systemImage: "checkmark.circle.fill")
+                case .failed: Text(L("Could not check. Are you online?"))
+                case .available(let release): Text(L("Version %@ is available", release.version))
+                case .installing: ProgressView().controlSize(.small); Text(L("Installing…"))
+                }
+                Text("\(AppInfo.version) Beta")
+            }
+            .foregroundColor(.secondary)
+        }
+        if Updater.canInstall, let kept = Installer.previous(AppInfo.name) {
+            Row(L("Previous version: %@", kept.version)) { Button(L("Put it back")) { updates.restorePrevious() }.disabled(updates.state == .installing) }
+        }
+        Row(L("New versions")) {
+            if let release = updates.available {
+                Button(Updater.canInstall ? L("Update now") : L("Go to download")) { updates.install(release) }.buttonStyle(.borderedProminent)
+            } else {
+                Button(L("Check now")) { updates.check() }.disabled(updates.state == .checking || updates.state == .installing)
+            }
+        }
+        Text(L("Nuviko then asks GitHub for the newest version of itself and of your apps. Nothing about you or your Mac is sent.")).font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+}

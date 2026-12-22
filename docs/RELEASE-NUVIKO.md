@@ -1,0 +1,42 @@
+# Op weg naar de eerste release van Nuviko
+
+Stand op 22 december 2026. Volgorde = de volgorde waarin we het doen.
+
+## Al klaar
+- Gebruikersdeel: Home, App-bibliotheek (zoeken, filters, detailpagina's), Updates, App-stijl, Instellingen, rondleiding.
+- Veilig installeren: SHA-256 van GitHub, handtekening, bundle ID; vorige versie bewaard en terug te zetten; veilige start.
+- Koppeling met de apps (één stijl voor alle apps), Developer Mode met ontgrendelcode, herstelbestand.
+- Engels en Nederlands (test bewaakt elke tekst), 25 tests, DMG met uitleg.
+
+## 1. Alles werkt (bugjacht en echte proef)
+Bugjacht ronde 1 gedaan op 22 december 2026: downloads hebben nu een maximale grootte, versienamen in bestandsnamen worden
+opgeschoond, herstelbestanden hebben een maximale grootte. Nog te doen: de echte proef hieronder.
+- Grote bugjacht volgens PLAN-EEN-APP.md (installer, catalogus, koppeling, herstelbestand, toegang, logs, geheugen).
+- Echte proef met echte apps: installeren, bijwerken, terugzetten, verwijderen (Velieko, Curviko, Widiko).
+- Nuviko zichzelf laten bijwerken (een 0.1.1 na 0.1.0).
+- Zonder internet, met GitHub-limiet, bij de eerste start, in licht en donker.
+
+## 2. Goed te vinden
+- Repo `catelixs/Nuviko` op GitHub (git init, eerste commit, push: alleen met akkoord).
+- `catalog.json` staat dan op `main`; Nuviko haalt de lijst daar vandaan.
+- README met downloadknop en schermafbeeldingen (EN + NL), zoals de andere apps.
+- Release-workflow of script: DMG bouwen, uploaden, digest controleren.
+- In de andere apps `soon: true` weghalen bij Nuviko (NuvikoFamily.swift) en de links in de README's terugzetten.
+
+## 3. Mooi
+- Alle pagina's langs in licht, donker en elk thema; afstanden, uitlijning, lege toestanden, foutmeldingen.
+- Icoon en DMG-achtergrond nog één keer bekijken.
+
+## 4. Makkelijk aan te passen — gebouwd op 22 december 2026
+Nu al: thema's, licht/donker, verrassing, kleuren (knoppen, thema, achtergrond), hoeken, panelen, plaatjes, letters,
+effect, namen onder plaatjes, en "deze stijl in al je apps".
+Erbij gekomen:
+- Instellingen > Algemeen: **Opent met** (startpagina) en **Menubalk** (icoon met aantal, alleen icoon, geen icoon).
+- App-bibliotheek: knop voor **grote of compacte kaarten**, en **Ordenen**: slepen voor je eigen volgorde, oogje om te
+  verbergen (verborgen apps krijgen nog wel updates). Geldt ook voor Home.
+- App-stijl > **Jouw stijlen**: bewaren (max. 30), gebruiken, delen als `.nuvikostyle`-bestand, openen. Een gedeeld
+  bestand wordt gecontroleerd: alleen bekende waarden, kleuren alleen als #RRGGBB, korte naam, kleiner dan 64 KB.
+Nog als idee: meldingen per app, tijdstip van automatisch bijwerken.
+
+## 5. Uitbrengen
+- Versie 0.1.0, DMG maken, laatste bugjacht (afspraak: voor elke release), dan pas online.

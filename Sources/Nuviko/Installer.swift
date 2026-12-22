@@ -1,0 +1,233 @@
+import AppKit
+import CryptoKit
+
+/// Downloads a disk image from GitHub and puts the app from it on this Mac, in the same careful way as the updaters
+/// inside the apps: the old copy stays as it is until the new one has been checked completely.
+///
+/// Files that Nuviko downloads get no quarantine mark, so macOS does not show its warning for apps installed here.
+enum Installer {
+    enum Problem: LocalizedError {
+        case download, digest, contents, place, stillOpen(String), unverifiable, noPrevious
+
+        var errorDescription: String? {
+            switch self {
+            case .download: return L("The download did not work. Are you online?")
+            case .digest: return L("The download was damaged. Try again.")
+            case .contents: return L("The disk image does not contain the right app.")
+            case .place: return L("Nuviko may not put apps there. Try it with the download from GitHub.")
+            case .stillOpen(let name): return L("%@ is still open. Quit it and try again.", name)
+            case .unverifiable: return L("This version cannot be checked, so Nuviko does not install it. You can download it from GitHub yourself.")
+            case .noPrevious: return L("There is no earlier version kept on this Mac.")
+            }
+        }
+    }
+
+    /// Where a new app goes: the Applications folder, or the one in your home folder when that may not be changed.
+    static var destination: URL {
+        #if DEBUG
+        if let test = ProcessInfo.processInfo.environment["NUVIKO_APPLICATIONS"] { return URL(fileURLWithPath: test, isDirectory: true) }
+        #endif
+        let main = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        if FileManager.default.isWritableFile(atPath: main.path) { return main }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true)
+    }
+
+    /// Puts `release` in place of `existing`, or in `destination`. Gives where the app is now.
+    static func install(name: String, bundleID: String, release: GitHub.Release, replacing existing: URL?,
+                        progress: @escaping (Double) -> Void = { _ in }) async throws -> URL {
+        let files = FileManager.default
+        let work = files.temporaryDirectory.appendingPathComponent("Nuviko-\(name)-\(UUID().uuidString)", isDirectory: true)
+        try files.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: work) }
+
+        // Without the fingerprint of GitHub there is nothing to check the download against.
+        guard !release.digest.isEmpty else { throw Problem.unverifiable }
+        let image = work.appendingPathComponent("\(name).dmg")
+        try await download(release.download, to: image, limit: maxBytes(release.size), progress: progress)
+        let hash = SHA256.hash(data: try Data(contentsOf: image, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
+        guard hash == release.digest.lowercased() else { throw Problem.digest }
+        return try place(image: image, name: name, bundleID: bundleID, version: release.version, replacing: existing, work: work)
+    }
+
+    /// The part after downloading; also used by the tests with a disk image of their own.
+    static func place(image: URL, name: String, bundleID: String, version: String?, replacing existing: URL?, work: URL) throws -> URL {
+        let files = FileManager.default
+        let disk = work.appendingPathComponent("disk", isDirectory: true)
+        try run("/usr/bin/hdiutil", ["attach", image.path, "-nobrowse", "-readonly", "-noautoopen", "-quiet", "-mountpoint", disk.path])
+        defer { try? run("/usr/bin/hdiutil", ["detach", disk.path, "-force", "-quiet"]) }
+
+        // Usually "<name>.app", but any app with the right bundle ID will do.
+        let candidates = (try? files.contentsOfDirectory(at: disk, includingPropertiesForKeys: [.isSymbolicLinkKey])) ?? []
+        guard let source = ([disk.appendingPathComponent("\(name).app")] + candidates.filter { $0.pathExtension == "app" })
+            .first(where: { identifier(of: $0) == bundleID && (try? $0.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true }) else { throw Problem.contents }
+
+        let target = existing ?? destination.appendingPathComponent("\(name).app")
+        try? files.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // On the same disk as where it goes, so putting it in place is one step.
+        let near = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target.deletingLastPathComponent(), create: true)
+        defer { try? files.removeItem(at: near) }
+        let new = near.appendingPathComponent("\(name).app")
+        try run("/usr/bin/ditto", [source.path, new.path])
+        guard (try? run("/usr/bin/codesign", ["--verify", "--deep", "--strict", new.path])) != nil, identifier(of: new) == bundleID else { throw Problem.contents }
+        if let version, let found = self.version(of: new), found != version { Log.warning(.install, "\(name) says it is \(found), the release \(version)") }
+
+        // The version that is there now stays on this Mac, so it can come back with one click.
+        if files.fileExists(atPath: target.path) { keepPrevious(target, name: name) }
+        do {
+            if files.fileExists(atPath: target.path) { _ = try files.replaceItemAt(target, withItemAt: new) } else { try files.moveItem(at: new, to: target) }
+        } catch { throw Problem.place }
+        // Launch Services should know the new version right away.
+        LSRegisterURL(target as CFURL, true)
+        return target
+    }
+
+    // MARK: - The previous version
+
+    /// One earlier version of each app, as "<name> <version>.zip". A zip and not an app, so macOS never opens the old
+    /// one by mistake.
+    static var previousVersions: URL { AppInfo.support.appendingPathComponent("Previous versions", isDirectory: true) }
+
+    /// The kept version of an app, if there is one.
+    static func previous(_ name: String) -> (file: URL, version: String)? {
+        let files = (try? FileManager.default.contentsOfDirectory(at: previousVersions, includingPropertiesForKeys: nil)) ?? []
+        guard let file = files.first(where: { $0.pathExtension == "zip" && $0.lastPathComponent.hasPrefix(name + " ") }) else { return nil }
+        return (file, String(file.deletingPathExtension().lastPathComponent.dropFirst(name.count + 1)))
+    }
+
+    /// Never in the way of an update: when this does not work, the update still goes on.
+    private static func keepPrevious(_ app: URL, name: String) {
+        let files = FileManager.default
+        // From the app itself: only letters, digits, dots and dashes go in a file name.
+        let cleaned = String((self.version(of: app) ?? "?").unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || ".-_".unicodeScalars.contains($0) }.map(Character.init).prefix(30))
+            .replacingOccurrences(of: "..", with: ".")
+        let version = cleaned.isEmpty ? "unknown" : cleaned
+        do {
+            try files.createDirectory(at: previousVersions, withIntermediateDirectories: true)
+            let zip = previousVersions.appendingPathComponent("\(name) \(version).zip"), part = zip.appendingPathExtension("part")
+            try? files.removeItem(at: part)
+            try run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, part.path])
+            // Only one per app; the old one goes when the new one is complete.
+            if let old = previous(name)?.file { try? files.removeItem(at: old) }
+            try files.moveItem(at: part, to: zip)
+            Log.info(.install, "Kept \(name) \(version) as the previous version")
+        } catch {
+            Log.warning(.install, "Could not keep the previous version of \(name)", detail: Log.describe(error))
+        }
+    }
+
+    /// Puts the kept version back in place of `current`, after the same checks as a download. The version that was
+    /// there becomes the kept one, so you can also go forward again.
+    static func restorePrevious(name: String, bundleID: String, at current: URL) throws -> URL {
+        guard let kept = previous(name) else { throw Problem.noPrevious }
+        let files = FileManager.default
+        let near = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: current.deletingLastPathComponent(), create: true)
+        defer { try? files.removeItem(at: near) }
+        try run("/usr/bin/ditto", ["-x", "-k", kept.file.path, near.path])
+        guard let app = (try? files.contentsOfDirectory(at: near, includingPropertiesForKeys: nil))?.first(where: { $0.pathExtension == "app" && identifier(of: $0) == bundleID }),
+              (try? run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])) != nil else { throw Problem.contents }
+        // The old kept file goes only once the swap worked.
+        let keptFile = kept.file.appendingPathExtension("restoring")
+        try files.moveItem(at: kept.file, to: keptFile)
+        keepPrevious(current, name: name)
+        do {
+            _ = try files.replaceItemAt(current, withItemAt: app)
+        } catch {
+            // Back as it was: the copy just made goes, the kept one returns.
+            if let made = previous(name)?.file { try? files.removeItem(at: made) }
+            try? files.moveItem(at: keptFile, to: kept.file)
+            throw Problem.place
+        }
+        try? files.removeItem(at: keptFile)
+        LSRegisterURL(current as CFURL, true)
+        Log.info(.install, "\(name) \(kept.version) is back")
+        return current
+    }
+
+    static func identifier(of app: URL) -> String? { Bundle(url: app)?.bundleIdentifier ?? info(app)?["CFBundleIdentifier"] as? String }
+    static func version(of app: URL) -> String? { info(app)?["CFBundleShortVersionString"] as? String }
+    private static func info(_ app: URL) -> NSDictionary? { NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) }
+
+    // MARK: - Downloading
+
+    private final class Watcher: NSObject, @unchecked Sendable {
+        var observation: NSKeyValueObservation?
+    }
+
+    /// Not much more than GitHub said it is; without a size, never more than 2 GB. So nothing can fill the disk before the check.
+    static func maxBytes(_ size: Int) -> Int64 { size > 0 ? Int64(size) + Int64(size) / 10 + 1_000_000 : 2_000_000_000 }
+
+    private static func download(_ url: URL, to file: URL, limit: Int64, progress: @escaping (Double) -> Void) async throws {
+        let watcher = Watcher()
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            let task = URLSession.shared.downloadTask(with: url) { location, response, error in
+                watcher.observation = nil
+                let status = (response as? HTTPURLResponse)?.statusCode
+                guard let location, status == 200 else {
+                    Log.warning(.install, "Download failed: \(url.lastPathComponent)", detail: error.map(Log.describe) ?? "HTTP \(status.map(String.init) ?? "?")")
+                    return done.resume(throwing: Problem.download)
+                }
+                do { try FileManager.default.moveItem(at: location, to: file); done.resume() } catch { done.resume(throwing: Problem.download) }
+            }
+            watcher.observation = task.progress.observe(\.fractionCompleted) { [weak task] value, _ in
+                if let task, task.countOfBytesReceived > limit || task.countOfBytesExpectedToReceive > limit {
+                    Log.warning(.install, "Download stopped: bigger than GitHub said (\(url.lastPathComponent))")
+                    task.cancel()
+                    return
+                }
+                let part = value.fractionCompleted
+                DispatchQueue.main.async { progress(part) }
+            }
+            task.resume()
+        }
+    }
+
+    // MARK: - Running apps
+
+    /// The copies of the app that are open. With `app`: only the copy at that place, so a second copy elsewhere
+    /// (such as a maker's own build) is left alone.
+    static func running(_ bundleID: String, at app: URL? = nil) -> [NSRunningApplication] {
+        let all = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+        guard let app else { return all }
+        let path = app.resolvingSymlinksInPath().standardizedFileURL.path
+        return all.filter { $0.bundleURL?.resolvingSymlinksInPath().standardizedFileURL.path == path }
+    }
+
+    /// Asks the app to quit, and waits until it did. False when it is still open.
+    static func quit(_ bundleID: String, at app: URL? = nil) async -> Bool {
+        let open = running(bundleID, at: app)
+        guard !open.isEmpty else { return true }
+        open.forEach { $0.terminate() }
+        for _ in 0..<60 {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            if open.allSatisfy(\.isTerminated) { return true }
+        }
+        return false
+    }
+
+    static func isRunning(_ bundleID: String, at app: URL? = nil) -> Bool { !running(bundleID, at: app).isEmpty }
+
+    /// Opens it again after an update, without a window: the apps of the family understand `--background`.
+    static func reopen(_ app: URL, inBackground: Bool) {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["NUVIKO_NO_OPEN"] != nil { return }
+        #endif
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = !inBackground
+        if inBackground { configuration.arguments = ["--background"] }
+        NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+    }
+
+    static func run(_ tool: String, _ arguments: [String]) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            Log.warning(.install, "\((tool as NSString).lastPathComponent) \(arguments.first ?? "") stopped with \(process.terminationStatus)")
+            throw Problem.place
+        }
+    }
+}

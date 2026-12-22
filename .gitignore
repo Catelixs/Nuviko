@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Packages/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Secrets & local config
+.env
+.env.*
+*.p12
+*.mobileprovision
+*.provisionprofile
+# The secret developer key lives outside the project; never put it here.
+*dev key*
+
+
+# Built app and disk image
+dist/
+*.app/

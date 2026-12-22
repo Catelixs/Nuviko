@@ -1,0 +1,248 @@
+import AppKit
+import SwiftUI
+
+/// One app of the family, as Nuviko knows it.
+struct CatalogApp: Codable, Identifiable, Equatable {
+    /// Never changes; also the name of its icon in Resources/Icons.
+    var id: String
+    var name: String
+    var bundleID: String
+    /// "owner/name" on GitHub. The disk image of a release is called "<name>.dmg".
+    var repository: String
+    /// The slogan and what it does, per language ("en", "nl").
+    var slogan: [String: String] = [:]
+    var summary: [String: String] = [:]
+    /// The oldest macOS it runs on, such as "13.0".
+    var minimumSystem = "13.0"
+    /// Shown when there is no picture of the app.
+    var symbol = "app.fill"
+    var colours = ["#6C6BFF", "#B04CF0"]
+    /// What it can do, a few short lines per language.
+    var features: [String: [String]] = [:]
+    /// Pictures of the window per language, only from GitHub itself.
+    var screenshots: [String: [String]] = [:]
+    /// A picture for apps that are newer than this Nuviko.
+    var iconURL: String?
+    /// Taken out of the list, for apps that stopped.
+    var isHidden = false
+
+    var diskImage: String { "\(name).dmg" }
+    var page: URL { URL(string: "https://github.com/\(repository)")! }
+    var issuesPage: URL { URL(string: "https://github.com/\(repository)/issues")! }
+    var releasesPage: URL { URL(string: "https://github.com/\(repository)/releases")! }
+    /// Where the app keeps its settings, in the same way in every app of the family.
+    var support: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/\(name)", isDirectory: true) }
+
+    /// Only apps of the family, so a changed list on GitHub can never install something else.
+    var isTrusted: Bool {
+        repository.lowercased().hasPrefix("catelixs/") && bundleID.hasPrefix("io.github.catelixs.") && !bundleID.hasPrefix(AppInfo.bundleID)
+            && !name.isEmpty && !name.contains("/") && !name.hasPrefix(".") && repository.split(separator: "/").count == 2
+    }
+
+    var runsOnThisMac: Bool {
+        let parts = minimumSystem.split(separator: ".").compactMap { Int($0) }
+        let needed = OperatingSystemVersion(majorVersion: parts.first ?? 13, minorVersion: parts.count > 1 ? parts[1] : 0, patchVersion: 0)
+        return ProcessInfo.processInfo.isOperatingSystemAtLeast(needed)
+    }
+
+    init(id: String, name: String, bundleID: String, repository: String, slogan: [String: String], summary: [String: String], minimumSystem: String, symbol: String, colours: [String],
+         features: [String: [String]] = [:], screenshots: [String: [String]] = [:]) {
+        (self.id, self.name, self.bundleID, self.repository) = (id, name, bundleID, repository)
+        (self.slogan, self.summary, self.minimumSystem, self.symbol, self.colours) = (slogan, summary, minimumSystem, symbol, colours)
+        (self.features, self.screenshots) = (features, screenshots)
+    }
+
+    /// Pictures that may be shown: https on GitHub only.
+    var screenshotURLs: [URL] {
+        (screenshots[Translations.language] ?? screenshots["en"] ?? []).compactMap(URL.init).filter { $0.scheme == "https" && $0.host?.hasSuffix("githubusercontent.com") == true }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        bundleID = try c.decode(String.self, forKey: .bundleID)
+        repository = try c.decode(String.self, forKey: .repository)
+        slogan = c.value(.slogan, slogan); summary = c.value(.summary, summary)
+        minimumSystem = c.value(.minimumSystem, minimumSystem); symbol = c.value(.symbol, symbol)
+        colours = c.value(.colours, colours); features = c.value(.features, features); screenshots = c.value(.screenshots, screenshots); iconURL = c.value(.iconURL, iconURL); isHidden = c.value(.isHidden, isHidden)
+    }
+}
+
+enum Catalog {
+    /// Always there, also without internet.
+    static let builtIn: [CatalogApp] = [
+        CatalogApp(id: "velieko", name: "Velieko", bundleID: "io.github.catelixs.velieko", repository: "catelixs/Velieko",
+                   slogan: ["en": "Bring your desktop to life.", "nl": "Breng je bureaublad tot leven."],
+                   summary: ["en": "Live wallpapers for your Mac: your own videos and photos, or calm, moving landscapes. With a clock on your desktop.",
+                             "nl": "Bewegende achtergronden voor je Mac: je eigen video's en foto's, of rustige, bewegende landschappen. Met een klok op je bureaublad."],
+                   minimumSystem: "13.0", symbol: "photo.on.rectangle.angled", colours: ["#3FA9F5", "#7A4DFF"],
+                   features: ["en": ["Your own videos, GIFs and photos as wallpaper", "Eight live templates, such as Aurora and Mountain Day",
+                                     "A clock on your desktop, in any font", "Desktop, lock screen and screen saver, on every screen",
+                                     "Battery, Balanced or Quality: you choose"],
+                              "nl": ["Je eigen video's, GIF's en foto's als achtergrond", "Acht live sjablonen, zoals Poollicht en Bergdag",
+                                     "Een klok op je bureaublad, in elk lettertype", "Bureaublad, vergrendelscherm en schermbeveiliging, op elk scherm",
+                                     "Batterij, Gebalanceerd of Kwaliteit: jij kiest"]],
+                   screenshots: ["en": [raw("Velieko", "docs/images/venster.png"), raw("Velieko", "docs/images/sjablonen.jpg")],
+                                 "nl": [raw("Velieko", "docs/images/venster-nl.png"), raw("Velieko", "docs/images/sjablonen-nl.jpg")]]),
+        CatalogApp(id: "curviko", name: "Curviko", bundleID: "io.github.catelixs.curviko", repository: "catelixs/Curviko",
+                   slogan: ["en": "Make your cursor your own.", "nl": "Maak je cursor van jezelf."],
+                   summary: ["en": "Custom cursors, trails, motion blur, click effects and a little buddy that follows your mouse.",
+                             "nl": "Eigen cursors, sporen, bewegingsonscherpte, klikeffecten en een vriendje dat je muis volgt."],
+                   minimumSystem: "14.0", symbol: "cursorarrow.motionlines", colours: ["#FF9F2E", "#FF5CA8"],
+                   features: ["en": ["36 themes for your cursor, most of them moving", "Your own cursor from an emoji, a photo, a GIF or pixel art",
+                                     "Trails, motion blur and click effects", "Up to six buddies that follow your cursor",
+                                     "Handy tools: find my cursor, spotlight and presentation mode"],
+                              "nl": ["36 thema's voor je cursor, de meeste bewegen", "Je eigen cursor van een emoji, foto, GIF of pixelart",
+                                     "Sporen, bewegingsonscherpte en klikeffecten", "Tot zes vriendjes die je cursor volgen",
+                                     "Handige hulpjes: vind mijn cursor, spotlight en presentatiemodus"]],
+                   screenshots: ["en": [raw("Curviko", "docs/images/cursors.png"), raw("Curviko", "docs/images/themes.png"), raw("Curviko", "docs/images/buddy.png")],
+                                 "nl": [raw("Curviko", "docs/images/cursors-nl.png"), raw("Curviko", "docs/images/themes-nl.png"), raw("Curviko", "docs/images/buddy-nl.png")]]),
+        CatalogApp(id: "widiko", name: "Widiko", bundleID: "io.github.catelixs.widiko", repository: "catelixs/Widiko",
+                   slogan: ["en": "Widgets you design yourself.", "nl": "Widgets die je zelf ontwerpt."],
+                   summary: ["en": "Desktop widgets for your Mac: clocks, weather, calendar, photos and more. No code, no subscription.",
+                             "nl": "Widgets voor je bureaublad: klokken, weer, agenda, foto's en meer. Geen code, geen abonnement."],
+                   minimumSystem: "13.0", symbol: "square.grid.2x2.fill", colours: ["#34C76A", "#0A84FF"],
+                   features: ["en": ["54 ready-made widgets: clocks, calendar, weather, photos and more", "Widgets to click: apps, notes, focus timer, habits",
+                                     "Put them in place on a preview of your own desktop", "Seven styles with one click, and every detail when you want it",
+                                     "Works together with Velieko"],
+                              "nl": ["54 kant-en-klare widgets: klokken, agenda, weer, foto's en meer", "Widgets om op te klikken: apps, notities, focustimer, gewoontes",
+                                     "Zet ze op hun plek in een voorbeeld van je eigen bureaublad", "Zeven stijlen met één klik, en elk detail als je dat wilt",
+                                     "Werkt samen met Velieko"]],
+                   screenshots: ["en": [raw("Widiko", "docs/venster.png")]]),
+        CatalogApp(id: "ikooniko", name: "Ikooniko", bundleID: "io.github.catelixs.ikooniko", repository: "catelixs/Ikooniko",
+                   slogan: ["en": "Make your icons your own.", "nl": "Maak je iconen van jezelf."],
+                   summary: ["en": "Other icons for your apps and folders, folder colours, and packs that restyle your whole Mac at once.",
+                             "nl": "Andere iconen voor je apps en mappen, gekleurde mappen, en pakketten die je hele Mac in één keer een nieuwe stijl geven."],
+                   minimumSystem: "14.0", symbol: "app.gift.fill", colours: ["#6FD3FF", "#B04CF0"],
+                   features: ["en": ["Other icons for apps and folders, also many at once", "Your own images, symbols, emoji or text",
+                                     "Folder colours and gradients", "17 ready-made styles, and packs for your whole Mac",
+                                     "Your icons come back after an app updates"],
+                              "nl": ["Andere iconen voor apps en mappen, ook veel tegelijk", "Je eigen afbeeldingen, symbolen, emoji of tekst",
+                                     "Mapkleuren en kleurverlopen", "17 kant-en-klare stijlen, en pakketten voor je hele Mac",
+                                     "Je iconen komen terug als een app is bijgewerkt"]],
+                   screenshots: ["en": [raw("Ikooniko", "docs/images/icons.png"), raw("Ikooniko", "docs/images/packs.png")],
+                                 "nl": [raw("Ikooniko", "docs/images/icons-nl.png"), raw("Ikooniko", "docs/images/packs-nl.png")]]),
+        CatalogApp(id: "dockiko", name: "Dockiko", bundleID: "io.github.catelixs.dockiko", repository: "catelixs/Dockiko",
+                   slogan: ["en": "Make your Dock your own.", "nl": "Maak je Dock van jezelf."],
+                   summary: ["en": "Themes and more ways to give the Dock of your Mac a look of its own.",
+                             "nl": "Thema's en meer manieren om het Dock van je Mac een eigen uiterlijk te geven."],
+                   minimumSystem: "13.0", symbol: "dock.rectangle", colours: ["#FFC83D", "#FF6A3D"])
+    ]
+
+    private static func raw(_ repository: String, _ path: String) -> String {
+        "https://raw.githubusercontent.com/catelixs/\(repository)/main/\(path)"
+    }
+
+    /// The newest list, so new apps show up without a new Nuviko.
+    static let remote = URL(string: "https://raw.githubusercontent.com/\(AppInfo.repository)/main/catalog.json")!
+    private static var saved: URL { AppInfo.support.appendingPathComponent("catalog.json") }
+
+    private struct File: Decodable { let apps: [Lenient<CatalogApp>] }
+
+    /// The built-in apps with what the list on GitHub changes or adds. Damaged or untrusted entries are left out.
+    static func merge(_ extra: [CatalogApp]) -> [CatalogApp] {
+        var apps = builtIn
+        for app in extra where app.isTrusted {
+            if let index = apps.firstIndex(where: { $0.id == app.id }) {
+                // The way to find and install it stays as it was built in; the list only adds to the rest.
+                var changed = apps[index]
+                let standard = CatalogApp(id: "", name: "", bundleID: "", repository: "", slogan: [:], summary: [:], minimumSystem: "13.0", symbol: "app.fill", colours: ["#6C6BFF", "#B04CF0"])
+                changed.slogan.merge(app.slogan) { $1 }
+                changed.summary.merge(app.summary) { $1 }
+                changed.features.merge(app.features) { $1 }
+                changed.screenshots.merge(app.screenshots) { $1 }
+                if app.minimumSystem != standard.minimumSystem { changed.minimumSystem = app.minimumSystem }
+                if app.symbol != standard.symbol { changed.symbol = app.symbol }
+                if app.colours != standard.colours { changed.colours = app.colours }
+                changed.iconURL = app.iconURL ?? changed.iconURL
+                changed.isHidden = app.isHidden
+                apps[index] = changed
+            } else if !apps.contains(where: { $0.bundleID == app.bundleID }) {
+                apps.append(app)
+            }
+        }
+        return apps.filter { !$0.isHidden }
+    }
+
+    static func decode(_ data: Data) -> [CatalogApp]? {
+        (try? JSONDecoder().decode(File.self, from: data)).map { $0.apps.compactMap(\.value) }
+    }
+
+    /// What was fetched last time.
+    static func load() -> [CatalogApp] {
+        merge((try? Data(contentsOf: saved)).flatMap(decode) ?? [])
+    }
+
+    static func fetch() async -> [CatalogApp]? {
+        guard !AppInfo.isTest, let data = try? await GitHub.fetch(remote), let apps = decode(data) else { return nil }
+        try? FileManager.default.createDirectory(at: AppInfo.support, withIntermediateDirectories: true)
+        try? data.write(to: saved, options: .atomic)
+        return merge(apps)
+    }
+}
+
+extension Dictionary where Key == String, Value == String {
+    /// The text in the language of the window, otherwise English.
+    var localized: String { self[Translations.language] ?? self["en"] ?? values.first ?? "" }
+}
+
+extension Dictionary where Key == String, Value == [String] {
+    var localized: [String] { self[Translations.language] ?? self["en"] ?? [] }
+}
+
+// MARK: - Pictures
+
+/// The icon of an app: from the copy on this Mac, from Nuviko itself, or from the list on GitHub.
+enum AppIcons {
+    private static var cache: [String: NSImage] = [:]
+
+    static func image(_ app: CatalogApp, installed: URL?) -> NSImage? {
+        let key = app.id + (installed?.path ?? "")
+        if let image = cache[key] { return image }
+        var image: NSImage?
+        if let installed { image = NSWorkspace.shared.icon(forFile: installed.path) }
+        else if let url = Bundle.main.url(forResource: app.name, withExtension: "png", subdirectory: "Icons") {
+            image = NSImage(contentsOf: url)
+        } else if let saved = try? Data(contentsOf: downloaded(app)) {
+            image = NSImage(data: saved)
+        }
+        if let image { cache[key] = image }
+        return image
+    }
+
+    static func clearDownloaded() {
+        cache = [:]
+        try? FileManager.default.removeItem(at: AppInfo.support.appendingPathComponent("Icons"))
+    }
+
+    private static func downloaded(_ app: CatalogApp) -> URL { AppInfo.support.appendingPathComponent("Icons/\(app.id).png") }
+
+    /// For apps that came from the list on GitHub. Only small pictures, and only from GitHub itself.
+    static func fetchMissing(_ apps: [CatalogApp]) async {
+        for app in apps where image(app, installed: nil) == nil {
+            guard let link = app.iconURL.flatMap(URL.init), link.scheme == "https", link.host?.hasSuffix("githubusercontent.com") == true,
+                  let data = try? await GitHub.fetch(link), data.count < 2_000_000, NSImage(data: data) != nil else { continue }
+            try? FileManager.default.createDirectory(at: downloaded(app).deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: downloaded(app), options: .atomic)
+        }
+    }
+}
+
+/// The icon in a rounded square, or a tile with a symbol when there is no picture.
+struct AppIconView: View {
+    let app: CatalogApp
+    let installed: URL?
+    var size = 64.0
+
+    var body: some View {
+        if let image = AppIcons.image(app, installed: installed) {
+            Image(nsImage: image).resizable().interpolation(.high).frame(width: size, height: size)
+        } else {
+            RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
+                .fill(LinearGradient(colors: app.colours.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(Image(systemName: app.symbol).font(.system(size: size * 0.42, weight: .medium)).foregroundColor(.white))
+                .frame(width: size * 0.82, height: size * 0.82).frame(width: size, height: size)
+        }
+    }
+}
