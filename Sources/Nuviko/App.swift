@@ -144,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private func showUpdateCount() {
         guard let button = statusItem?.button else { return }
         let count = settings.values.menuShowsCount ? hub.updates.count : 0
-        button.image = NSImage(systemSymbolName: count > 0 ? "square.grid.2x2.fill" : "square.grid.2x2", accessibilityDescription: AppInfo.displayName)
+        button.image = NSImage(systemSymbolName: count > 0 ? "square.stack.3d.up.fill" : "square.stack.3d.up", accessibilityDescription: AppInfo.displayName)
         button.imagePosition = .imageLeading
         button.title = count > 0 ? " \(count)" : ""
         button.toolTip = count > 0 ? L("Updates: %d", count) : AppInfo.displayName

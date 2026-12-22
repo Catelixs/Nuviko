@@ -4,7 +4,8 @@
 Widiko 0.1.2. Echte proef gedaan met Velieko (installeren 1.3.3, bijwerken, terugzetten, verwijderen, en bijwerken naar
 de nieuwe 1.4.0). Nuviko 0.1.1 (voortgangsbalk in je eigen stijl) uitgebracht op 22 december 2026; Nuviko 0.1.0 werkte zichzelf daarbij
 echt bij naar 0.1.1 (gedownload, gecontroleerd, 0.1.0 bewaard als vorige versie). Nuviko 0.1.2 (nieuw icoon: een berg van
-apps met Nuviko en zijn golf bovenop; geen ster meer) uitgebracht op 22 december 2026.
+apps met Nuviko en zijn golf bovenop; geen ster meer) uitgebracht op 22 december 2026. Nuviko 0.1.3: nieuw plaatje
+voor Ikooniko (sticker in plaats van sterretje) en een stapel-symbool in de menubalk en de rondleiding.
 
 Nog open: de melding "Achtergrondonderdelen toegevoegd" van macOS komt na elke update terug, omdat de apps ad-hoc
 ondertekend zijn. Idee: één eigen (zelf gemaakt) ondertekeningscertificaat voor alle apps, eerst testen.

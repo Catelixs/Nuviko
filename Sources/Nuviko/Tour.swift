@@ -27,7 +27,7 @@ final class Tour: ObservableObject {
         }
         var icon: String {
             switch self {
-            case .welcome: return "square.grid.2x2.fill"
+            case .welcome: return "square.stack.3d.up.fill"
             case .list: return "app.badge.checkmark.fill"
             case .summary: return "arrow.down.circle.fill"
             case .look: return "paintpalette.fill"
