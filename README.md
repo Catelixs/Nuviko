@@ -40,7 +40,7 @@ You only do this once, and only for Nuviko: **the apps you install with Nuviko o
 - **Back when something goes wrong**: Nuviko keeps the previous version at every update and puts it back with one click. You can also go back to older versions from the history; that app then stops updating by itself until you say so.
 - **One style for all your apps**: choose a theme and give it to Velieko, Curviko, Widiko and Ikooniko with one click.
 - **Menu bar**: the number of updates, and every app one click away. Or only the icon, or no icon at all.
-- **Make it yours**: choose the page Nuviko opens with, large or compact cards, drag the apps into your own order or hide the ones you don't use, and save your own styles and share them as a file.
+- **Make it yours**: choose the page Nuviko opens with, large or compact cards, drag the apps into your own order or hide the ones you don't use, choose how the progress bar looks (line, bar, ring or shapes, wavy if you like, in your own colour or gradient), and save your own styles and share them as a file.
 - **Nine themes** for the window, the same as in the other apps, and take over the look of one of them with one click.
 - **English and Dutch.**
 

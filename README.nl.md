@@ -40,7 +40,7 @@ Dit doe je maar één keer, en alleen voor Nuviko: **de apps die je met Nuviko i
 - **Terug als er iets misgaat**: Nuviko bewaart bij elke update de vorige versie, en zet die met één klik terug. Ook oudere versies uit de geschiedenis kun je terugzetten; die app wordt dan niet meer vanzelf bijgewerkt tot jij dat zegt.
 - **Eén stijl voor al je apps**: kies een thema en geef het met één klik aan Velieko, Curviko, Widiko en Ikooniko.
 - **Menubalk**: het aantal updates, en elke app één klik weg. Of alleen het icoon, of helemaal geen icoon.
-- **Maak hem van jezelf**: kies met welke pagina Nuviko opent, grote of compacte kaarten, sleep de apps in je eigen volgorde of verberg wat je niet gebruikt, en bewaar je eigen stijlen en deel ze als bestand.
+- **Maak hem van jezelf**: kies met welke pagina Nuviko opent, grote of compacte kaarten, sleep de apps in je eigen volgorde of verberg wat je niet gebruikt, kies hoe de voortgangsbalk eruitziet (lijn, balk, ring of vormen, golvend als je wilt, in je eigen kleur of verloop), en bewaar je eigen stijlen en deel ze als bestand.
 - **Negen thema's** voor het venster, dezelfde als in de andere apps, en neem met één klik het uiterlijk van een van hen over.
 - **Engels en Nederlands.**
 

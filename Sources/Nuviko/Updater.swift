@@ -154,7 +154,7 @@ struct UpdateSettings: View {
                 case .latest: Label(L("You have the latest version"), systemImage: "checkmark.circle.fill")
                 case .failed: Text(L("Could not check. Are you online?"))
                 case .available(let release): Text(L("Version %@ is available", release.version))
-                case .installing: ProgressView().controlSize(.small); Text(L("Installing…"))
+                case .installing: UpdateBar(part: nil, width: 80); Text(L("Installing…"))
                 }
                 Text("\(AppInfo.version) Beta")
             }

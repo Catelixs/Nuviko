@@ -343,6 +343,35 @@ struct NuvikoTests {
         #expect(SavedStyle.read(Data(repeating: 32, count: 70_000)) == nil)
     }
 
+    @Test func theProgressBarGoesAlongWithAStyle() throws {
+        var values = Preferences()
+        values.uiLook.progress.shape = .ring
+        values.uiLook.progress.wavy = true
+        values.uiLook.progress.fill = .gradient
+        values.uiLook.progress.colour = "#FF00AA"
+        values.uiLook.progress.colour2 = "#00AAFF"
+        values.uiLook.progress.showsPercent = false
+        let read = try #require(SavedStyle.read(try SavedStyle(name: "Waves", from: values).file()))
+        #expect(read.uiLook.progress == values.uiLook.progress)
+        // Someone else's file: an unknown shape, strange colours. The rest stays usable.
+        let strange = Data("""
+        {"format":"nuviko-style","version":1,"style":{"name":"Odd","uiTheme":"space",
+         "uiLook":{"corners":10,"progress":{"shape":"rocket","fill":"gradient","colour":"url(x)","colour2":"red","motion":"pulse"}}}}
+        """.utf8)
+        let other = try #require(SavedStyle.read(strange))
+        #expect(other.uiLook.progress.shape == .line && other.uiLook.progress.motion == .pulse && other.uiLook.progress.fill == .gradient)
+        #expect(other.uiLook.progress.colour == ProgressLook().colour && other.uiLook.progress.colour2 == ProgressLook().colour2)
+        #expect(other.uiLook.corners == 10)
+        // From the first version of the bar: dots became shapes, rainbow the theme colour, stripes a shine.
+        let first = try JSONDecoder().decode(ProgressLook.self, from: Data(#"{"shape":"dots","fill":"rainbow","motion":"stripes"}"#.utf8))
+        #expect(first.shape == .shapes && first.pieces == .dots && first.fill == .theme && first.motion == .shine)
+        // Settings from before the bar existed.
+        let old = try JSONDecoder().decode(UILook.self, from: Data(#"{"corners":8}"#.utf8))
+        #expect(old.progress == ProgressLook())
+        #expect(UpdateBar.percent(0.426) == "43%" && UpdateBar.percent(2) == "100%")
+        #expect(WaveLine(from: 0.5, to: 0.2).path(in: CGRect(x: 0, y: 0, width: 100, height: 10)).isEmpty)
+    }
+
     @Test func everyTextHasADutchTranslation() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/Nuviko")
         var texts = Set<String>()

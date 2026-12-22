@@ -76,6 +76,23 @@ struct LookPage: View {
         }
         .foregroundColor(.white).padding(.horizontal, 16).frame(height: 60)
         .background(style.shape().fill(LinearGradient(colors: ["#7A4DFF", "#D0336B", "#C2521D"].map { Color(hex: $0) }, startPoint: .leading, endPoint: .trailing)))
+        Panel {
+            let bar = settings.values.uiLook.progress
+            Text(L("Progress bar")).font(.system(size: 14, weight: .semibold))
+            Note(L("How far an install or update is. The example shows how it looks."))
+            ProgressPreview(look: bar).padding(.vertical, 2)
+            Row(L("Shape")) { segments(bind(\.progress.shape), ProgressLook.Shape.allCases.map { ($0, $0.title) }) }
+            if bar.shape == .shapes { Row(L("Kind")) { segments(bind(\.progress.pieces), ProgressLook.Pieces.allCases.map { ($0, $0.title) }) } }
+            if bar.shape.canWave { SwitchRow(L("Wavy"), bind(\.progress.wavy)) }
+            Row(L("Colour")) { segments(bind(\.progress.fill), ProgressLook.Fill.allCases.map { ($0, $0.title) }) }
+            if bar.fill == .own { HStack(spacing: 4) { colours(bind(\.progress.colour)) } }
+            if bar.fill == .gradient {
+                HStack(spacing: 4) { Text(L("From")).font(.system(size: 12)).foregroundColor(.secondary).frame(width: 36, alignment: .leading); colours(bind(\.progress.colour)) }
+                HStack(spacing: 4) { Text(L("To")).font(.system(size: 12)).foregroundColor(.secondary).frame(width: 36, alignment: .leading); colours(bind(\.progress.colour2)) }
+            }
+            if !bar.shape.canWave || !bar.wavy { MenuRow(L("Movement"), bind(\.progress.motion), (bar.shape.canWave ? [ProgressLook.Motion.none, .pulse] : ProgressLook.Motion.allCases).map { ($0, $0.title) }) }
+            SwitchRow(L("Show percentage"), bind(\.progress.showsPercent))
+        }
         everywhere
         if !family.isEmpty {
             Panel {
@@ -220,6 +237,10 @@ struct LookPage: View {
         guard settings.values.savedStyles.count < SavedStyle.most else { styleProblem = L("You have the most styles there can be. Remove one first."); return }
         styleProblem = nil
         settings.change { $0.savedStyles.append(item); $0.uiTheme = item.uiTheme; $0.uiAppearance = item.uiAppearance; $0.uiLook = item.uiLook }
+    }
+
+    private func segments<Value: Hashable>(_ value: Binding<Value>, _ options: [(Value, String)]) -> some View {
+        Picker("", selection: value) { ForEach(options, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
     }
 
     @ViewBuilder private func colours(_ value: Binding<String>) -> some View {

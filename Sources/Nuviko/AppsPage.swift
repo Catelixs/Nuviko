@@ -354,11 +354,11 @@ struct AppActions: View {
     @ViewBuilder private func progress(_ activity: Activity) -> some View {
         switch activity {
         case .downloading(let part):
-            ProgressView(value: part).frame(width: 120)
+            UpdateBar(part: part)
             Text(L("Downloading…")).font(.system(size: 12)).foregroundColor(.secondary)
-        case .installing: ProgressView().controlSize(.small); Text(L("Installing…")).font(.system(size: 12)).foregroundColor(.secondary)
-        case .quitting: ProgressView().controlSize(.small); Text(L("Closing %@…", app.name)).font(.system(size: 12)).foregroundColor(.secondary)
-        case .removing: ProgressView().controlSize(.small); Text(L("Removing…")).font(.system(size: 12)).foregroundColor(.secondary)
+        case .installing: UpdateBar(part: nil, width: 80); Text(L("Installing…")).font(.system(size: 12)).foregroundColor(.secondary)
+        case .quitting: UpdateBar(part: nil, width: 80); Text(L("Closing %@…", app.name)).font(.system(size: 12)).foregroundColor(.secondary)
+        case .removing: UpdateBar(part: nil, width: 80); Text(L("Removing…")).font(.system(size: 12)).foregroundColor(.secondary)
         }
     }
 }

@@ -106,6 +106,8 @@ struct UILook: Codable, Equatable {
     var letters = Letters.standard
     var effect = Effect.theme
     var showsNames = true
+    /// The bar that shows how far an install or update is.
+    var progress = ProgressLook()
 
     init() {}
 
@@ -119,6 +121,7 @@ struct UILook: Codable, Equatable {
         panels = number(.panels, 0...1, panels)
         pictures = number(.pictures, Self.pictureRange, pictures)
         letters = c.value(.letters, letters); effect = c.value(.effect, effect); showsNames = c.value(.showsNames, showsNames)
+        progress = c.value(.progress, progress)
     }
 
     /// Another theme shows its own colours; shapes and letters stay yours.
@@ -138,8 +141,90 @@ struct UILook: Codable, Equatable {
             look.panels = [0.3, 0.5, 0.5, 0.7].randomElement()!
             look.letters = [.standard, .standard, .rounded, .serif].randomElement()!
             look.effect = [.theme, .theme, .none, .snow, .stars, .mist].randomElement()!
+            look.progress.shape = ProgressLook.Shape.allCases.randomElement()!
+            look.progress.wavy = Bool.random()
+            look.progress.fill = [.theme, .theme, .gradient].randomElement()!
+            look.progress.colour = colours.randomElement()!
+            look.progress.colour2 = colours.randomElement()!
         } while look == old
         return (UITheme.allCases.randomElement()!, look)
+    }
+}
+
+/// How the bar looks that shows how far an install or update is. Part of your style, so it is saved and shared with it.
+struct ProgressLook: Codable, Equatable {
+    enum Shape: String, Codable, CaseIterable {
+        case line, bar, ring, shapes
+        var title: String {
+            switch self {
+            case .line: return L("Line")
+            case .bar: return L("Bar")
+            case .ring: return L("Ring")
+            case .shapes: return L("Shapes")
+            }
+        }
+        /// Only a line and a ring can have waves.
+        var canWave: Bool { self == .line || self == .ring }
+    }
+
+    /// For `.shapes`.
+    enum Pieces: String, Codable, CaseIterable {
+        case blocks, dots
+        var title: String { self == .blocks ? L("Blocks") : L("Dots") }
+    }
+
+    enum Fill: String, Codable, CaseIterable {
+        case theme, own, gradient
+        var title: String {
+            switch self {
+            case .theme: return L("Theme")
+            case .own: return L("Own colour")
+            case .gradient: return L("Gradient")
+            }
+        }
+    }
+
+    enum Motion: String, Codable, CaseIterable {
+        case none, shine, pulse
+        var title: String {
+            switch self {
+            case .none: return L("None")
+            case .shine: return L("Shine")
+            case .pulse: return L("Pulse")
+            }
+        }
+    }
+
+    var shape = Shape.line
+    var pieces = Pieces.blocks
+    var wavy = false
+    var fill = Fill.theme
+    /// Your own colour, and where a gradient begins: "#RRGGBB".
+    var colour = "#0A84FF"
+    /// Where a gradient ends.
+    var colour2 = "#A45CFF"
+    var motion = Motion.none
+    var showsPercent = true
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        // Names of the first version of the bar are taken over.
+        switch c.value(.shape, "") {
+        case "bar", "pill": shape = .bar
+        case "ring": shape = .ring
+        case "shapes": shape = .shapes
+        case "blocks": (shape, pieces) = (.shapes, .blocks)
+        case "dots": (shape, pieces) = (.shapes, .dots)
+        default: shape = .line
+        }
+        pieces = c.value(.pieces, pieces)
+        wavy = c.value(.wavy, wavy)
+        fill = c.value(.fill, "") == "own" ? .own : c.value(.fill, "") == "gradient" ? .gradient : .theme
+        colour = c.value(.colour, colour); colour2 = c.value(.colour2, colour2)
+        motion = c.value(.motion, "") == "pulse" ? .pulse : ["shine", "stripes"].contains(c.value(.motion, "")) ? .shine : .none
+        showsPercent = c.value(.showsPercent, showsPercent)
     }
 }
 
@@ -257,6 +342,8 @@ extension UILook {
         var look = self
         if !fine(look.accent, keepsFollowing: true) { look.accent = Self.theme }
         if !fine(look.colour, keepsFollowing: false) { look.colour = UILook().colour }
+        if !fine(look.progress.colour, keepsFollowing: false) { look.progress.colour = ProgressLook().colour }
+        if !fine(look.progress.colour2, keepsFollowing: false) { look.progress.colour2 = ProgressLook().colour2 }
         return look
     }
 }

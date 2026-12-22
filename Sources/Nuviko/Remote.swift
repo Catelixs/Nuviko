@@ -1,12 +1,32 @@
 #if DEBUG
 import AppKit
+import SwiftUI
 
 /// Debug builds only: drive Nuviko from a file, for trying things without clicking.
 /// NUVIKO_REMOTE=/path/file; each line written there is done once:
 /// `tab library`, `detail velieko`, `install velieko [1.3.3]`, `update all`, `restore velieko`,
-/// `remove velieko [settings]`, `check`, `tour next`, `tour finish`, `message`.
+/// `remove velieko [settings]`, `check`, `tour next`, `tour finish`, `message`, `selfupdate`.
 @MainActor enum Remote {
     static func start() {
+        // NUVIKO_BARS=/path/file.png: every look of the progress bar in one picture.
+        if let path = ProcessInfo.processInfo.environment["NUVIKO_BARS"] {
+            let rows = VStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(samples.enumerated()), id: \.offset) { _, sample in
+                    HStack(spacing: 18) {
+                        Text(sample.0).frame(width: 110, alignment: .leading)
+                        ForEach(Array(ProgressLook.Fill.allCases.enumerated()), id: \.offset) { index, fill in
+                            UpdateBar(part: [0.3, 0.6, 0.85][index], width: 150, look: { var look = sample.1; look.fill = fill; return look }())
+                        }
+                    }
+                }
+            }
+            .padding(16).background(Color(white: 0.15)).environment(\.colorScheme, .dark).foregroundColor(.white)
+            let renderer = ImageRenderer(content: rows)
+            renderer.scale = 2
+            if let image = renderer.nsImage, let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: path))
+            }
+        }
         guard let path = ProcessInfo.processInfo.environment["NUVIKO_REMOTE"] else { return }
         let file = URL(fileURLWithPath: path)
         try? Data().write(to: file)
@@ -17,6 +37,16 @@ import AppKit
                 for line in text.split(separator: "\n") { await run(line.split(separator: " ").map(String.init)) }
             }
         }
+    }
+
+    private static var samples: [(String, ProgressLook)] {
+        func look(_ shape: ProgressLook.Shape, wavy: Bool = false, dots: Bool = false) -> ProgressLook {
+            var look = ProgressLook()
+            (look.shape, look.wavy, look.pieces, look.colour, look.colour2) = (shape, wavy, dots ? .dots : .blocks, "#34C76A", "#A45CFF")
+            return look
+        }
+        return [("line", look(.line)), ("wavy line", look(.line, wavy: true)), ("bar", look(.bar)), ("blocks", look(.shapes)),
+                ("dots", look(.shapes, dots: true)), ("ring", look(.ring)), ("wavy ring", look(.ring, wavy: true))]
     }
 
     private static func run(_ words: [String]) async {
@@ -39,6 +69,11 @@ import AppKit
         case "remove": if let app = app(1) { await hub.remove(app, withSettings: words.count > 2) }
         case "tour": words.last == "finish" ? Tour.shared.finish() : Tour.shared.next()
         case "message": hub.message = nil
+        case "selfupdate":
+            // Nuviko itself, as with the Update button in Settings.
+            Updates.shared.check()
+            for _ in 0..<40 where Updates.shared.available == nil { try? await Task.sleep(nanoseconds: 250_000_000) }
+            if let release = Updates.shared.available { Updates.shared.install(release) } else { Log.info(.app, "Remote: no newer Nuviko") }
         default: break
         }
     }
