@@ -13,18 +13,15 @@ en een melding "Je bent offline" (gedeeld bestand `Shared/NuvikoOffline.swift`, 
 Nuviko 0.2.0 (23 december 2026, eerste release volgens het nieuwe ritme): Nuviko als eigen kaart in de App-bibliotheek, en de
 fixes uit de eerste stresstest (hooguit één GitHub-vraag per 30 seconden per knop, rustiger opslaan van instellingen, geen
 stortvloed aan Link-berichten).
+Nuviko 0.2.1 (23 december 2026, bug patch uit de testpanels): geen tweede download van een versie die er al staat, Curviko-plaatjes
+in het Nederlands (en voortaan het Engelse plaatje als terugval), teksten zonder getallen die verouderen, geen groen vinkje op een lege Mac.
 
 ## Wacht op de volgende versie
 Niet meteen uitbrengen: verzamelen, en pas online als de eigenaar het zegt (na `/bughunt` en `/stresstest`).
 Bug patch = alleen belangrijke fixes (0.2.x); release = nieuwe of betere dingen, fixes gaan mee (0.3.0).
 
-**Fixes** (uit het testpanel, zie `docs/TESTPANEL-2026-12-23.md`)
-- Opnieuw installeren van een versie die er al staat, deed een nieuwe download en bewaarde hem als zijn eigen
-  "vorige versie". Nu gebeurt er niets.
-- Op een lege Mac geen groen vinkje meer bij "Kies een app om te beginnen".
-- Curviko in het Nederlands toonde geen plaatjes (de Nederlandse plaatjes bestaan niet meer in Curviko). Nu de Engelse,
-  en voortaan valt elk plaatje dat niet laadt vanzelf terug op het Engelse.
-- Teksten in de bibliotheek zonder getallen die verouderen ("tientallen thema's" in plaats van "36"), en "Spoor" zoals in Curviko.
+**Fixes**
+- (nog niets)
 
 **Nieuw**
 - (nog niets)
