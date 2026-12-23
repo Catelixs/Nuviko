@@ -335,6 +335,9 @@ final class Hub: ObservableObject {
         let isOlder = chosen.map { new in versions[app.id].map { GitHub.isNewer($0, than: new.version) } ?? false } ?? false
         let existing = installed[app.id]
         let old = existing.flatMap(Installer.version)
+        // A second press (from the menu bar, a quick double click, or after the first install finished) must not
+        // download the same version again and keep it as its own "previous version".
+        if existing != nil, let old, old == release.version { Log.debug(.install, "Already at \(old); nothing to do", app: app.id); return }
         let wasOpen = existing.map { Installer.isRunning(app.bundleID, at: $0) } ?? false
         failures[app.id] = nil
         let category: Log.Category = existing == nil ? .install : .update

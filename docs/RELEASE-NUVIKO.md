@@ -18,8 +18,10 @@ stortvloed aan Link-berichten).
 Niet meteen uitbrengen: verzamelen, en pas online als de eigenaar het zegt (na `/bughunt` en `/stresstest`).
 Bug patch = alleen belangrijke fixes (0.2.x); release = nieuwe of betere dingen, fixes gaan mee (0.3.0).
 
-**Fixes**
-- (nog niets)
+**Fixes** (uit het testpanel, zie `docs/TESTPANEL-2026-12-23.md`)
+- Opnieuw installeren van een versie die er al staat, deed een nieuwe download en bewaarde hem als zijn eigen
+  "vorige versie". Nu gebeurt er niets.
+- Op een lege Mac geen groen vinkje meer bij "Kies een app om te beginnen".
 
 **Nieuw**
 - (nog niets)
