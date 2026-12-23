@@ -69,6 +69,16 @@ import SwiftUI
         case "remove": if let app = app(1) { await hub.remove(app, withSettings: words.count > 2) }
         case "tour": words.last == "finish" ? Tour.shared.finish() : Tour.shared.next()
         case "message": hub.message = nil
+        // Stress tests: many changes or messages in a very short time.
+        case "toggle":
+            for _ in 0..<(Int(words.last ?? "") ?? 50) { AppSettings.shared.change { $0.compactCards.toggle() } }
+        case "flood":
+            let id = app(1)?.bundleID ?? "io.github.catelixs.curviko"
+            for _ in 0..<(Int(words.last ?? "") ?? 200) {
+                DistributedNotificationCenter.default().postNotificationName(Links.here, object: id,
+                    userInfo: ["version": "9.9", "build": "1", "link": "1", "features": "status", "theme": "standard"], deliverImmediately: true)
+            }
+        case "askall": Links.shared.askAll()
         case "selfupdate":
             // Nuviko itself, as with the Update button in Settings.
             Updates.shared.check()

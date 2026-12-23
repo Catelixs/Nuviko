@@ -81,10 +81,15 @@ final class Updates: ObservableObject {
         Updater.check { [weak self] in if case let .newer(release) = $0, self?.state != .installing { self?.state = .available(release) } }
     }
 
+    private var lastAnswer: Date?
+
     func check() {
         guard state != .checking, state != .installing else { return }
+        // Asked again within half a minute: the answer from just now still holds.
+        if state == .latest || available != nil, let last = lastAnswer, Date().timeIntervalSince(last) < Hub.coolDown, Date() >= last { return }
         state = .checking
         Updater.check { [weak self] in
+            if case .failed = $0 {} else { self?.lastAnswer = Date() }
             switch $0 {
             case .newer(let release): self?.state = .available(release)
             case .upToDate: self?.state = .latest

@@ -372,6 +372,21 @@ struct NuvikoTests {
         #expect(WaveLine(from: 0.5, to: 0.2).path(in: CGRect(x: 0, y: 0, width: 100, height: 10)).isEmpty)
     }
 
+    @Test func markingOwnDownloadsTwiceCountsOnce() throws {
+        // "These were all mine…" pressed ten times quickly: the downloads are left out once.
+        let own = OwnDownloads(testing: [])
+        var stats = GitHub.Stats()
+        stats.downloads = 9
+        stats.versions = [.init(version: "1.0", date: nil, downloads: 9)]
+        for _ in 0..<10 { own.markAllAsMine(["curviko": stats]) }
+        #expect(own.entries.count == 1)
+        #expect(own.others(stats, app: "curviko").downloads == 0)
+        // Two new downloads by others later: they count.
+        stats.downloads = 11
+        stats.versions = [.init(version: "1.0", date: nil, downloads: 11)]
+        #expect(own.others(stats, app: "curviko").downloads == 2)
+    }
+
     @Test func ownDownloadsAreLeftOut() throws {
         // Marked by hand on the 20th: the 12 downloads until then were all mine, also on the days before.
         // One install through Nuviko on the 22nd.

@@ -155,6 +155,8 @@ enum Recovery {
         panel.nameFieldStringValue = "Nuviko \(stamp).\(fileExtension)"
         panel.message = L("Keep it somewhere safe, away from this Mac: a USB stick or your cloud.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        // Settings wait a moment before they are written; the file gets the newest ones.
+        AppSettings.shared.saveNow()
         do {
             try seal(collect(), password: password).write(to: url, options: .atomic)
             Log.info(.app, "Recovery file made")

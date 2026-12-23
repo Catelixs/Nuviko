@@ -24,7 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         SafeStart.begin()
         makeMainMenu()
         showStatusItem(settings.values.showsMenuIcon)
-        settings.$values.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] new in
+        // Only what the menus and the menu bar show: a slider that moves must not rebuild them at every step.
+        settings.$values.dropFirst().removeDuplicates { $0.language == $1.language && $0.showsMenuIcon == $1.showsMenuIcon
+            && $0.menuShowsCount == $1.menuShowsCount && $0.uiAppearance == $1.uiAppearance && $0.developerMode == $1.developerMode }
+        .receive(on: DispatchQueue.main).sink { [weak self] new in
             self?.window?.appearance = new.uiAppearance.appearance
             self?.makeMainMenu()
             self?.showStatusItem(new.showsMenuIcon)
@@ -70,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         Log.info(.app, "Nuviko quit")
         SafeStart.end()
         Log.shared.saveNow()
+        AppSettings.shared.saveNow()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {

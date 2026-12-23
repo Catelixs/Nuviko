@@ -61,6 +61,9 @@ final class Links: ObservableObject {
                         theme: String((info["theme"] ?? "").prefix(40)), lastContact: Date())
         DispatchQueue.main.async { [self] in
             let app = Hub.shared.apps.first { $0.bundleID == id }
+            // The same answer many times a second (an app in a loop, or someone else posting): nothing new to keep.
+            if let old = links[id], old.version == link.version, old.build == link.build, old.link == link.link, old.features == link.features,
+               old.theme == link.theme, link.lastContact.timeIntervalSince(old.lastContact) < 0.5 { return }
             if links[id].map({ $0.version != link.version || $0.link != link.link }) ?? true {
                 Log.info(.integration, "Connected: link \(link.link), features \(link.features.joined(separator: ", "))", app: app?.id)
             } else {

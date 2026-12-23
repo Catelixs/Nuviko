@@ -11,6 +11,20 @@ buiten Programma's (Developer Mode; Nuviko blijft eraf), tijdens een GitHub-pauz
 en een melding "Je bent offline" (gedeeld bestand `Shared/NuvikoOffline.swift`, voor alle apps); installeren wacht tot je online bent. Nuviko 0.1.6: Nuviko zelf op de pagina Updates (en "Nu zoeken" kijkt ook naar Nuviko),
 "Vraag alle apps" zegt wie antwoordde, en eigen downloads tellen niet mee (knop bij Releases; installaties via Nuviko vanzelf).
 
+## Wacht op de volgende versie
+Niet meteen uitbrengen: verzamelen, en pas online als de eigenaar het zegt (na `/bughunt` en `/stresstest`).
+Bug patch = alleen belangrijke fixes (0.1.x); release = nieuwe of betere dingen, fixes gaan mee (0.x.0).
+
+**Fixes** (uit de eerste stresstest, 23 december 2026)
+- "Nu zoeken", Nuviko's eigen check en "Vernieuw" bij Releases vragen GitHub hooguit eens per 30 seconden
+  (daarvoor kon snel klikken het uur-limiet van GitHub opmaken).
+- Schuifjes bij App-stijl schrijven de instellingen pas als ze stilstaan; de menubalk wordt alleen opnieuw gebouwd als er
+  voor de menubalk iets verandert. Afsluiten en een herstelbestand slaan eerst de nieuwste stand op.
+- Een stortvloed aan gelijke Nuviko Link-berichten schrijft niet meer telkens een bestand.
+
+**Nieuw**
+- (nog niets)
+
 Nog open: de melding "Achtergrondonderdelen toegevoegd" van macOS komt na elke update terug, omdat de apps ad-hoc
 ondertekend zijn. Idee: één eigen (zelf gemaakt) ondertekeningscertificaat voor alle apps, eerst testen.
 

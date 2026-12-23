@@ -125,6 +125,8 @@ final class Hub: ObservableObject {
     private var subscriptions = Set<AnyCancellable>()
     /// GitHub could not be asked about one or more apps the last time.
     private var lastCheckFailed = false
+    /// How long an answer of GitHub stays fresh when someone asks again by hand.
+    static let coolDown: TimeInterval = 30
     private var timer: Timer?
 
     private init() {}
@@ -275,6 +277,12 @@ final class Hub: ObservableObject {
     /// Asks GitHub for the newest list and the newest version of every app.
     @MainActor func check(quietly: Bool = false) async {
         guard !isChecking else { return }
+        // "Check now" pressed again and again: GitHub allows 60 questions an hour, so a fresh answer is used again.
+        if !quietly, !lastCheckFailed, let last = lastCheck, Date().timeIntervalSince(last) < Self.coolDown, Date() >= last {
+            Updates.shared.check()
+            Log.debug(.update, "Checked \(Int(Date().timeIntervalSince(last))) s ago; the answer is still fresh")
+            return
+        }
         if quietly && (!AppSettings.shared.values.checksForUpdates || SafeStart.isOn) { return }
         isChecking = true
         // "Check now" is also for Nuviko itself.

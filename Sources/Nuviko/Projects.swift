@@ -25,8 +25,12 @@ final class Projects: ObservableObject {
 
     var folder: URL? { AppSettings.shared.values.projectsFolder.map { URL(fileURLWithPath: $0, isDirectory: true) } }
 
+    private var lastRefresh: Date?
+
     @MainActor func refresh() async {
         guard !isLoading else { return }
+        // "Refresh" pressed again and again: each time is ten questions to GitHub, so a fresh answer is used again.
+        if problem == nil, !raw.isEmpty, let last = lastRefresh, Date().timeIntervalSince(last) < Hub.coolDown, Date() >= last { return }
         isLoading = true
         problem = nil
         let apps = Hub.shared.apps, folder = folder
@@ -48,6 +52,7 @@ final class Projects: ObservableObject {
             }
         }
         raw.merge(fresh) { $1 }
+        lastRefresh = Date()
         DownloadHistory.shared.record(fresh.mapValues(\.downloads))
         TrafficHistory.shared.record(fresh.compactMapValues(\.traffic))
         local = await found

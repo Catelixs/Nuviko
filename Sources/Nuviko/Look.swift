@@ -355,7 +355,11 @@ final class AppSettings: ObservableObject {
         didSet {
             guard values != oldValue else { return }
             if values.language != oldValue.language { Translations.use(values.language) }
-            save()
+            // A slider gives many changes a second: write once it stands still.
+            pendingSave?.cancel()
+            let work = DispatchWorkItem { [weak self] in self?.saveNow() }
+            pendingSave = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
         }
     }
     @Published private(set) var beforeSurprise: Preferences?
@@ -380,7 +384,12 @@ final class AppSettings: ObservableObject {
         Translations.use(values.language)
     }
 
-    private func save() {
+    private var pendingSave: DispatchWorkItem?
+
+    /// Writes the settings now, for example when Nuviko quits.
+    func saveNow() {
+        pendingSave?.cancel()
+        pendingSave = nil
         try? FileManager.default.createDirectory(at: AppInfo.support, withIntermediateDirectories: true)
         try? JSONEncoder().encode(values).write(to: file, options: .atomic)
     }
