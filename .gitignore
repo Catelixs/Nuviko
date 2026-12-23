@@ -26,3 +26,9 @@ xcuserdata/
 dist/
 *.app/
 /Nuviko.app
+
+# Notes for Claude and internal plans: they stay on this Mac, only the app goes to GitHub
+CLAUDE.md
+docs/PLAN-*.md
+docs/RELEASE-*.md
+docs/TESTPANEL-*.md
