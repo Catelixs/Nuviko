@@ -28,6 +28,10 @@ enum Translations {
     static var locale: Locale { Locale(identifier: language == "nl" ? "nl_NL" : "en_GB") }
 
     static let dutch: [String: String] = [
+        "All your apps in one place.": "Al je apps op één plek.",
+        "Installs, updates and looks after every app of the family. You are using it right now.": "Installeert, werkt bij en past op elke app van de familie. Je gebruikt hem nu.",
+        "This app": "Deze app",
+        "Show the versions of Nuviko": "Toon de versies van Nuviko",
         "No app of the family is open, so none can answer. Open one and ask again.": "Er is geen app van de familie open, dus niemand kan antwoorden. Open er een en vraag het opnieuw.",
         "All %d open apps answered.": "Alle %d open apps antwoordden.",
         "%d of %d open apps answered. No answer from: %@": "%d van %d open apps antwoordden. Geen antwoord van: %@",

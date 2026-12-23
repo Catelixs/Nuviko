@@ -22,8 +22,9 @@ Bug patch = alleen belangrijke fixes (0.1.x); release = nieuwe of betere dingen,
   voor de menubalk iets verandert. Afsluiten en een herstelbestand slaan eerst de nieuwste stand op.
 - Een stortvloed aan gelijke Nuviko Link-berichten schrijft niet meer telkens een bestand.
 
-**Nieuw**
-- (nog niets)
+**Nieuw** (volgende versie: 0.2.0)
+- Nuviko staat zelf als kaart in de App-bibliotheek, als eerste, met "Deze app" of een knop om bij te werken.
+  Een klik gaat naar Updates. Telt mee bij het filter Updates.
 
 Nog open: de melding "Achtergrondonderdelen toegevoegd" van macOS komt na elke update terug, omdat de apps ad-hoc
 ondertekend zijn. Idee: één eigen (zelf gemaakt) ondertekeningscertificaat voor alle apps, eerst testen.
