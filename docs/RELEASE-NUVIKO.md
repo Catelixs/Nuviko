@@ -10,21 +10,19 @@ bezoekers en bron, bezoekers die downloaden, nieuwste versie), per app en voor a
 buiten Programma's (Developer Mode; Nuviko blijft eraf), tijdens een GitHub-pauze het laatst bekende antwoord (ook "Binnenkort"),
 en een melding "Je bent offline" (gedeeld bestand `Shared/NuvikoOffline.swift`, voor alle apps); installeren wacht tot je online bent. Nuviko 0.1.6: Nuviko zelf op de pagina Updates (en "Nu zoeken" kijkt ook naar Nuviko),
 "Vraag alle apps" zegt wie antwoordde, en eigen downloads tellen niet mee (knop bij Releases; installaties via Nuviko vanzelf).
+Nuviko 0.2.0 (23 december 2026, eerste release volgens het nieuwe ritme): Nuviko als eigen kaart in de App-bibliotheek, en de
+fixes uit de eerste stresstest (hooguit één GitHub-vraag per 30 seconden per knop, rustiger opslaan van instellingen, geen
+stortvloed aan Link-berichten).
 
 ## Wacht op de volgende versie
 Niet meteen uitbrengen: verzamelen, en pas online als de eigenaar het zegt (na `/bughunt` en `/stresstest`).
-Bug patch = alleen belangrijke fixes (0.1.x); release = nieuwe of betere dingen, fixes gaan mee (0.x.0).
+Bug patch = alleen belangrijke fixes (0.2.x); release = nieuwe of betere dingen, fixes gaan mee (0.3.0).
 
-**Fixes** (uit de eerste stresstest, 23 december 2026)
-- "Nu zoeken", Nuviko's eigen check en "Vernieuw" bij Releases vragen GitHub hooguit eens per 30 seconden
-  (daarvoor kon snel klikken het uur-limiet van GitHub opmaken).
-- Schuifjes bij App-stijl schrijven de instellingen pas als ze stilstaan; de menubalk wordt alleen opnieuw gebouwd als er
-  voor de menubalk iets verandert. Afsluiten en een herstelbestand slaan eerst de nieuwste stand op.
-- Een stortvloed aan gelijke Nuviko Link-berichten schrijft niet meer telkens een bestand.
+**Fixes**
+- (nog niets)
 
-**Nieuw** (volgende versie: 0.2.0)
-- Nuviko staat zelf als kaart in de App-bibliotheek, als eerste, met "Deze app" of een knop om bij te werken.
-  Een klik gaat naar Updates. Telt mee bij het filter Updates.
+**Nieuw**
+- (nog niets)
 
 Nog open: de melding "Achtergrondonderdelen toegevoegd" van macOS komt na elke update terug, omdat de apps ad-hoc
 ondertekend zijn. Idee: één eigen (zelf gemaakt) ondertekeningscertificaat voor alle apps, eerst testen.
