@@ -6,7 +6,9 @@ de nieuwe 1.4.0). Nuviko 0.1.1 (voortgangsbalk in je eigen stijl) uitgebracht op
 echt bij naar 0.1.1 (gedownload, gecontroleerd, 0.1.0 bewaard als vorige versie). Nuviko 0.1.2 (nieuw icoon: een berg van
 apps met Nuviko en zijn golf bovenop; geen ster meer) uitgebracht op 22 december 2026. Nuviko 0.1.3: nieuw plaatje
 voor Ikooniko (sticker in plaats van sterretje) en een stapel-symbool in de menubalk en de rondleiding. Nuviko 0.1.4: blok Groei in Developer Mode (downloads per week,
-bezoekers en bron, bezoekers die downloaden, nieuwste versie), per app en voor alle apps; alleen totalen van GitHub.
+bezoekers en bron, bezoekers die downloaden, nieuwste versie), per app en voor alle apps; alleen totalen van GitHub. Nuviko 0.1.5: label "Werkversie" voor eigen builds
+buiten Programma's (Developer Mode; Nuviko blijft eraf), tijdens een GitHub-pauze het laatst bekende antwoord (ook "Binnenkort"),
+en een melding "Je bent offline" (gedeeld bestand `Shared/NuvikoOffline.swift`, voor alle apps); installeren wacht tot je online bent.
 
 Nog open: de melding "Achtergrondonderdelen toegevoegd" van macOS komt na elke update terug, omdat de apps ad-hoc
 ondertekend zijn. Idee: één eigen (zelf gemaakt) ondertekeningscertificaat voor alle apps, eerst testen.

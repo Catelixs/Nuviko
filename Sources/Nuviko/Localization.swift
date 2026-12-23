@@ -28,6 +28,12 @@ enum Translations {
     static var locale: Locale { Locale(identifier: language == "nl" ? "nl_NL" : "en_GB") }
 
     static let dutch: [String: String] = [
+        "Installing and updating work again once you are online. Your apps work as usual.": "Installeren en bijwerken lukt weer zodra je online bent. Je apps werken gewoon.",
+        "You are offline. Installing and updating work again once you are online.": "Je bent offline. Installeren en bijwerken lukt weer zodra je online bent.",
+        "You are offline": "Je bent offline",
+        "Nuviko keeps its hands off": "Nuviko blijft eraf",
+        "Working copy": "Werkversie",
+        "A build of your own outside the Applications folder. Nuviko does not install over it, update it or remove it.": "Een eigen build buiten de map Programma's. Nuviko installeert er niets overheen, werkt hem niet bij en verwijdert hem niet.",
         "Growth": "Groei",
         "Compared with last week after 14 days of counting": "Na 14 dagen tellen zie je de vergelijking met vorige week",
         "Last week: none": "Vorige week: geen",

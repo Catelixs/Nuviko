@@ -86,6 +86,8 @@ enum AppState: Equatable {
     /// Needs a newer macOS.
     case tooOld(String)
     case unreachable
+    /// Only for the makers: a build of their own, outside the Applications folder. Nuviko does not touch it.
+    case workingCopy(String?)
 
     var isUpdate: Bool { if case .update = self { return true } else { return false } }
 }
@@ -103,6 +105,9 @@ final class Hub: ObservableObject {
     @Published private(set) var installed: [String: URL] = [:]
     /// The version of each installed app, read once per scan instead of at every redraw.
     @Published private(set) var versions: [String: String] = [:]
+    /// With developer access: builds of the makers outside the Applications folder, such as in a project folder.
+    /// Nuviko shows them, but never installs over them, updates or removes them.
+    @Published private(set) var workingCopies: [String: URL] = [:]
     @Published private(set) var releases: [String: GitHub.Release] = [:]
     /// Apps that have nothing on GitHub yet.
     @Published private(set) var unpublished: Set<String> = []
@@ -118,6 +123,8 @@ final class Hub: ObservableObject {
     @Published private(set) var history: [HistoryEntry] = Hub.loadHistory()
 
     private var subscriptions = Set<AnyCancellable>()
+    /// GitHub could not be asked about one or more apps the last time.
+    private var lastCheckFailed = false
     private var timer: Timer?
 
     private init() {}
@@ -147,12 +154,20 @@ final class Hub: ObservableObject {
         // Nuviko often stays in the menu bar for weeks.
         timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in Task { await self?.check(quietly: true) } }
         timer?.tolerance = 600
+        // Back online after a check that could not reach GitHub: ask again, so nobody has to wait six hours.
+        NuvikoOnline.shared.$isOnline.removeDuplicates().dropFirst().filter { $0 }
+            .delay(for: .seconds(3), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.lastCheckFailed || self.lastCheck == nil else { return }
+                Task { await self.check(quietly: true) }
+            }.store(in: &subscriptions)
     }
 
     // MARK: - What there is
 
     func state(_ app: CatalogApp) -> AppState {
         let version = versions[app.id]
+        if version == nil, let copy = workingCopies[app.id] { return .workingCopy(Installer.version(of: copy)) }
         if let release = releases[app.id] {
             guard let version else { return app.runsOnThisMac ? .notInstalled(release) : .tooOld(app.minimumSystem) }
             return GitHub.isNewer(release.version, than: version) && app.runsOnThisMac ? .update(from: version, to: release) : .upToDate(version)
@@ -179,6 +194,10 @@ final class Hub: ObservableObject {
         }
         let read = found.compactMapValues(Installer.version)
         if read != versions { versions = read }
+        let copies = AppInfo.isDeveloper ? Dictionary(uniqueKeysWithValues: apps.compactMap { app in
+            found[app.id] == nil ? Self.workingCopy(app.bundleID).map { (app.id, $0) } : nil
+        }) : [:]
+        if copies != workingCopies { workingCopies = copies }
         // An update that failed here may have worked elsewhere, such as in the app itself.
         for (id, _) in failures {
             guard let app = apps.first(where: { $0.id == id }) else { failures[id] = nil; continue }
@@ -238,6 +257,21 @@ final class Hub: ObservableObject {
         return nil
     }
 
+    /// A build of the maker outside the Applications folders: the one that is running, otherwise the newest one macOS
+    /// knows. Not on a disk image, in the Trash, in a build folder or in a temporary folder.
+    static func workingCopy(_ bundleID: String) -> URL? {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let skipped = ["/Volumes/", "/.Trash/", "/.build/", "/DerivedData/", "/private/", "/var/folders/", "/tmp/"]
+        func fits(_ url: URL) -> Bool {
+            let path = url.resolvingSymlinksInPath().path
+            return path.hasSuffix(".app") && !path.hasPrefix("/Applications/") && !path.hasPrefix(home + "/Applications/")
+                && !skipped.contains { path.contains($0) } && FileManager.default.fileExists(atPath: path) && Installer.identifier(of: url) == bundleID
+        }
+        if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).compactMap(\.bundleURL).first(where: fits) { return running }
+        func changed(_ url: URL) -> Date { (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+        return NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleID).filter(fits).max { changed($0) < changed($1) }
+    }
+
     /// Asks GitHub for the newest list and the newest version of every app.
     @MainActor func check(quietly: Bool = false) async {
         guard !isChecking else { return }
@@ -246,7 +280,7 @@ final class Hub: ObservableObject {
         Log.info(.update, quietly ? "Checking for new versions (automatic)" : "Checking for new versions")
         if let fresh = await Catalog.fetch(), fresh != apps { apps = fresh; scan() }
         scan()
-        var found: [String: GitHub.Release] = [:], none: Set<String> = [], failed = false, pause: Date?? = nil
+        var found: [String: GitHub.Release] = [:], none: Set<String> = [], unasked: Set<String> = [], failed = false, pause: Date?? = nil
         await withTaskGroup(of: (String, GitHub.Release?, Bool, Date??).self) { group in
             for app in apps {
                 group.addTask {
@@ -259,15 +293,16 @@ final class Hub: ObservableObject {
                 }
             }
             for await (id, release, answered, limit) in group {
-                if let release { found[id] = release } else if answered { none.insert(id) } else { failed = true }
+                if let release { found[id] = release } else if answered { none.insert(id) } else { failed = true; unasked.insert(id) }
                 if let limit { pause = limit }
             }
         }
         // What could not be asked keeps what was known.
         for (id, release) in releases where found[id] == nil && !none.contains(id) { found[id] = release }
         releases = found
-        unpublished = none
+        unpublished = none.union(unpublished.intersection(unasked))
         isOffline = failed && found.isEmpty
+        lastCheckFailed = failed
         lastCheck = Date()
         isChecking = false
         Log.info(.update, "Checked: " + apps.map { app in "\(app.name) \(found[app.id]?.version ?? (none.contains(app.id) ? "unpublished" : "?"))" }.joined(separator: ", ")
@@ -285,6 +320,8 @@ final class Hub: ObservableObject {
     /// The newest version, or `chosen`: an older one from the version history.
     @MainActor func install(_ app: CatalogApp, version chosen: GitHub.Release? = nil) async {
         guard activity[app.id] == nil, let release = chosen ?? releases[app.id] else { return }
+        // Offline the download cannot start: say so instead of an error halfway.
+        guard NuvikoOnline.shared.isOnline else { message = L("You are offline. Installing and updating work again once you are online."); return }
         let isOlder = chosen.map { new in versions[app.id].map { GitHub.isNewer($0, than: new.version) } ?? false } ?? false
         let existing = installed[app.id]
         let old = existing.flatMap(Installer.version)
@@ -358,6 +395,7 @@ final class Hub: ObservableObject {
 
     /// Only apps that are not open, so nobody is interrupted.
     @MainActor private func updateQuietly() async {
+        guard NuvikoOnline.shared.isOnline else { return }
         for app in updates where !Installer.isRunning(app.bundleID, at: installed[app.id]) && AppSettings.shared.values.held[app.id] == nil { await install(app) }
     }
 
@@ -397,13 +435,13 @@ final class Hub: ObservableObject {
     }
 
     func open(_ app: CatalogApp) {
-        guard let url = installed[app.id] else { return }
+        guard let url = installed[app.id] ?? workingCopies[app.id] else { return }
         Installer.reopen(url, inBackground: false)
         lastUsed[app.id] = Date()
     }
 
     func showInFinder(_ app: CatalogApp) {
-        guard let url = installed[app.id] else { return }
+        guard let url = installed[app.id] ?? workingCopies[app.id] else { return }
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 

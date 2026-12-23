@@ -36,8 +36,8 @@ struct LibraryPage: View {
             let fits: Bool
             switch filter {
             case .all: fits = true
-            case .installed: fits = hub.installed[app.id] != nil
-            case .notInstalled: fits = hub.installed[app.id] == nil
+            case .installed: fits = hub.installed[app.id] != nil || hub.workingCopies[app.id] != nil
+            case .notInstalled: fits = hub.installed[app.id] == nil && hub.workingCopies[app.id] == nil
             case .updates: fits = hub.state(app).isUpdate
             }
             return fits && (words.isEmpty || [app.name, app.slogan.localized, app.summary.localized].contains { $0.lowercased().contains(words) })
@@ -50,6 +50,7 @@ struct LibraryPage: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    OfflineNotice(.downloads, dutch: Translations.language == "nl")
                     HStack(spacing: 8) {
                         SearchField(text: $search, prompt: L("Search apps")).frame(maxWidth: 260)
                         ForEach(Filter.allCases, id: \.self) { option in
@@ -117,24 +118,26 @@ struct SearchField: View {
 /// Whether there are updates, with the buttons for them. On the home page and the updates page.
 struct UpdateSummary: View {
     @ObservedObject var hub: Hub
+    @ObservedObject private var online = NuvikoOnline.shared
     @Environment(\.style) private var style
 
     var body: some View {
         let updates = hub.updates
         HStack(spacing: 14) {
-            Image(systemName: updates.isEmpty ? "checkmark.seal.fill" : "arrow.down.circle.fill")
-                .font(.system(size: 30)).foregroundColor(updates.isEmpty ? .green : style.accentColor)
+            Image(systemName: !online.isOnline ? "wifi.slash" : updates.isEmpty ? "checkmark.seal.fill" : "arrow.down.circle.fill")
+                .font(.system(size: 30)).foregroundColor(!online.isOnline ? .orange : updates.isEmpty ? .green : style.accentColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(headline(updates)).font(.system(size: 16, weight: .semibold))
-                Text(detail).font(.system(size: 12)).foregroundColor(.secondary)
+                Text(online.isOnline ? detail : L("Installing and updating work again once you are online. Your apps work as usual."))
+                    .font(.system(size: 12)).foregroundColor(.secondary)
             }
             Spacer()
             if hub.isChecking { ProgressView().controlSize(.small) }
-            Button(L("Check now")) { Task { await hub.check() } }.disabled(hub.isChecking)
+            Button(L("Check now")) { Task { await hub.check() } }.disabled(hub.isChecking || !online.isOnline)
             let allowed = hub.allowedUpdates
             if !allowed.isEmpty {
                 Button(allowed.count == 1 ? L("Update") : L("Update all (%d)", allowed.count)) { Task { await hub.updateAll() } }
-                    .buttonStyle(.borderedProminent).disabled(!hub.activity.isEmpty)
+                    .buttonStyle(.borderedProminent).disabled(!hub.activity.isEmpty || !online.isOnline)
             }
         }
         .controlSize(.large)
@@ -145,6 +148,7 @@ struct UpdateSummary: View {
 
     private func headline(_ updates: [CatalogApp]) -> String {
         if hub.lastCheck == nil && hub.isChecking { return L("Looking for new versions…") }
+        if !online.isOnline { return L("You are offline") }
         if hub.isOffline { return L("GitHub could not be reached") }
         switch updates.count {
         case 0: return hub.installed.isEmpty ? L("Choose an app to begin") : L("All your apps are up to date")
@@ -248,6 +252,7 @@ extension AppState {
         case .update(let old, let release): return L("Version %@ → %@", old, release.version) + date(release)
         case .tooOld(let system): return L("Needs macOS %@ or newer", system)
         case .unreachable: return L("GitHub could not be reached")
+        case .workingCopy(let version): return (version.map { L("Version %@", $0) + " · " } ?? "") + L("Nuviko keeps its hands off")
         }
     }
 }
@@ -262,6 +267,9 @@ struct StateBadge: View {
         case .comingSoon: Tag(text: L("Coming soon"), colour: .purple)
         case .upToDate, .installed: Tag(text: L("Installed"), colour: .green)
         case .tooOld: Tag(text: L("Needs a newer macOS"), colour: .orange)
+        case .workingCopy: Label(L("Working copy"), systemImage: "hammer.fill").font(.system(size: 10, weight: .semibold))
+            .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Color.orange.opacity(0.22)))
+            .help(L("A build of your own outside the Applications folder. Nuviko does not install over it, update it or remove it."))
         default: EmptyView()
         }
     }
@@ -301,6 +309,7 @@ struct AppActions: View {
     var compact = false
     @Local private var asksRemove = false
     @Local private var showsNotes = false
+    @ObservedObject private var online = NuvikoOnline.shared
 
     var body: some View {
         HStack(spacing: 8) {
@@ -319,13 +328,17 @@ struct AppActions: View {
         switch state {
         case .notInstalled(let release):
             if !compact { notesButton(release) }
-            Button(L("Install")) { Task { await hub.install(app) } }.buttonStyle(.borderedProminent)
+            Button(L("Install")) { Task { await hub.install(app) } }.buttonStyle(.borderedProminent).disabled(!online.isOnline)
         case .update(_, let release):
             notesButton(release)
             Button(L("Open")) { hub.open(app) }
-            Button(L("Update")) { Task { await hub.install(app) } }.buttonStyle(.borderedProminent)
+            Button(L("Update")) { Task { await hub.install(app) } }.buttonStyle(.borderedProminent).disabled(!online.isOnline)
         case .upToDate, .installed:
             if compact { more } else { Button(L("Remove…")) { asksRemove = true } }
+            Button(L("Open")) { hub.open(app) }.buttonStyle(.borderedProminent)
+        // A build of the maker: only open it or show it, nothing that changes it.
+        case .workingCopy:
+            Button(L("Show in Finder")) { hub.showInFinder(app) }
             Button(L("Open")) { hub.open(app) }.buttonStyle(.borderedProminent)
         // Not out yet: there may be no page on GitHub at all, so no link that goes nowhere.
         case .comingSoon: EmptyView()

@@ -61,6 +61,7 @@ enum GitHub {
 
     enum Problem: Error { case offline, status(Int), limit(Date?) }
 
+    /// A remembered answer. An empty tag means GitHub said "not found" (404): nothing published yet.
     private struct Entry: Codable { let tag: String; let data: Data }
     private static var cache: [String: Entry] = load()
     private static let lock = NSLock()
@@ -102,7 +103,7 @@ enum GitHub {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         let old = lock.withLock { cache[url.absoluteString] }
-        if let old { request.setValue(old.tag, forHTTPHeaderField: "If-None-Match") }
+        if let old, !old.tag.isEmpty { request.setValue(old.tag, forHTTPHeaderField: "If-None-Match") }
         let data: Data, response: URLResponse
         do { (data, response) = try await URLSession.shared.data(for: request) } catch { throw Problem.offline }
         guard let http = response as? HTTPURLResponse else { throw Problem.offline }
@@ -114,8 +115,18 @@ enum GitHub {
             }
             return data
         case 304: return old?.data
-        case 404: return nil
+        case 404:
+            if old.map({ !$0.tag.isEmpty || !$0.data.isEmpty }) ?? true {
+                lock.withLock { cache[url.absoluteString] = Entry(tag: "", data: Data()) }
+                save()
+            }
+            return nil
+        // 403 is also "no access", for example a token without the right permission: only a break when GitHub says so.
+        case 403 where http.value(forHTTPHeaderField: "X-RateLimit-Remaining") != "0" && http.value(forHTTPHeaderField: "Retry-After") == nil:
+            throw Problem.status(403)
         case 403, 429:
+            // During a break the last answer is still the best one there is.
+            if let old { return old.tag.isEmpty ? nil : old.data }
             let reset = http.value(forHTTPHeaderField: "X-RateLimit-Reset").flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }
             throw Problem.limit(reset)
         default: throw Problem.status(http.statusCode)

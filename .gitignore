@@ -25,3 +25,4 @@ xcuserdata/
 # Built app and disk image
 dist/
 *.app/
+/Nuviko.app

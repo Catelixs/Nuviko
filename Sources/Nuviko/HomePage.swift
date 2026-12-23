@@ -5,6 +5,7 @@ struct HomePage: View {
     @ObservedObject var hub: Hub
     // Your order and hidden apps.
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var online = NuvikoOnline.shared
     @Environment(\.style) private var style
 
     var body: some View {
@@ -64,7 +65,7 @@ struct HomePage: View {
     // MARK: Discover
 
     @ViewBuilder private var discover: some View {
-        let new = hub.arranged.filter { hub.installed[$0.id] == nil }
+        let new = hub.arranged.filter { hub.installed[$0.id] == nil && hub.workingCopies[$0.id] == nil }
         if !new.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Heading(L("Discover"))
@@ -98,8 +99,8 @@ struct HomePage: View {
         VStack(alignment: .leading, spacing: 10) {
             Heading(L("Quick actions"))
             HStack(spacing: 10) {
-                action(L("Check for new versions"), "arrow.clockwise") { Task { await hub.check() } }.disabled(hub.isChecking)
-                action(L("Update all"), "arrow.down.circle") { Task { await hub.updateAll() } }.disabled(hub.allowedUpdates.isEmpty || !hub.activity.isEmpty)
+                action(L("Check for new versions"), "arrow.clockwise") { Task { await hub.check() } }.disabled(hub.isChecking || !online.isOnline)
+                action(L("Update all"), "arrow.down.circle") { Task { await hub.updateAll() } }.disabled(hub.allowedUpdates.isEmpty || !hub.activity.isEmpty || !online.isOnline)
                 action(L("Change the style"), "paintpalette") { Navigation.shared.tab = .look }
                 action(L("App Library"), "square.grid.2x2") { Navigation.shared.tab = .library }
             }
