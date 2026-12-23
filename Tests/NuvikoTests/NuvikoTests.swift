@@ -464,4 +464,25 @@ struct NuvikoTests {
             }
         }
     }
+
+    /// Going back is counted from the moment a version is no longer the newest, and never below zero.
+    @Test func goingBackCountsOnlyNewDownloadsOfOlderVersions() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("going-back-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        func stats(_ counts: [(String, Int)]) -> GitHub.Stats {
+            var s = GitHub.Stats(); s.versions = counts.map { GitHub.VersionCount(version: $0.0, date: nil, downloads: $0.1) }; return s
+        }
+        let back = GoingBack(file: file)
+        back.record(["a": stats([("1.1", 5), ("1.0", 40)])])
+        #expect(back.count("a", stats([("1.1", 5), ("1.0", 40)])) == 0)
+        #expect(back.count("a", stats([("1.1", 9), ("1.0", 43)])) == 3)
+        // A new version: 1.1 becomes old from here on.
+        let later = stats([("1.2", 1), ("1.1", 9), ("1.0", 43)])
+        back.record(["a": later])
+        #expect(back.count("a", stats([("1.2", 2), ("1.1", 11), ("1.0", 43)])) == 5)
+        // Saved and read again.
+        #expect(GoingBack(file: file).count("a", stats([("1.2", 2), ("1.1", 11), ("1.0", 43)])) == 5)
+        // Fewer than before (own downloads taken off later) never gives a negative number.
+        #expect(back.count("a", stats([("1.2", 2), ("1.1", 0), ("1.0", 0)])) == 0)
+    }
 }

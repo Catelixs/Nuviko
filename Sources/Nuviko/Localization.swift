@@ -28,6 +28,13 @@ enum Translations {
     static var locale: Locale { Locale(identifier: language == "nl" ? "nl_NL" : "en_GB") }
 
     static let dutch: [String: String] = [
+        "Put back %@…": "Zet %@ terug…",
+        "Does the new version not work well? Go back to the version you had, without internet. Your settings stay.": "Werkt de nieuwe versie niet goed? Ga terug naar de versie die je had, zonder internet. Je instellingen blijven.",
+        "Back to an older version": "Terug naar een oudere versie",
+        "Nobody went back": "Niemand ging terug",
+        "1 download of an older version": "1 download van een oudere versie",
+        "%d downloads of an older version": "%d downloads van een oudere versie",
+        "Downloads of a version while a newer one was already out, counted from now on with GitHub's totals per version. Nothing about people. Going back with “Put it back” needs no download and is not counted; your own downloads are left out.": "Downloads van een versie terwijl er al een nieuwere was, vanaf nu geteld met de totalen per versie van GitHub. Niets over mensen. Teruggaan met “Zet terug” heeft geen download nodig en telt dus niet mee; je eigen downloads tellen niet.",
         "All your apps in one place.": "Al je apps op één plek.",
         "Installs, updates and looks after every app of the family. You are using it right now.": "Installeert, werkt bij en past op elke app van de familie. Je gebruikt hem nu.",
         "This app": "Deze app",

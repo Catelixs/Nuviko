@@ -54,6 +54,7 @@ final class Projects: ObservableObject {
         raw.merge(fresh) { $1 }
         lastRefresh = Date()
         DownloadHistory.shared.record(fresh.mapValues(\.downloads))
+        GoingBack.shared.record(stats)
         TrafficHistory.shared.record(fresh.compactMapValues(\.traffic))
         local = await found
         isLoading = false
@@ -341,5 +342,55 @@ final class OwnDownloads: ObservableObject {
         try? FileManager.default.createDirectory(at: AppInfo.support, withIntermediateDirectories: true)
         if entries.isEmpty { try? FileManager.default.removeItem(at: Self.file) }
         else { try? JSONEncoder().encode(entries).write(to: Self.file, options: .atomic) }
+    }
+}
+
+
+/// How often an older version is downloaded while a newer one is out: a sign that people go back after an update.
+/// Only GitHub's own totals per version; nothing about people, and nothing is sent anywhere. Going back with
+/// "Put it back" needs no download, so that is not in it. Kept in going-back.json.
+final class GoingBack: ObservableObject {
+    static let shared = GoingBack()
+
+    /// Per app and version: the downloads of that version when it stopped being the newest.
+    @Published private(set) var baseline: [String: [String: Int]]
+    private let file: URL
+
+    init(file: URL = AppInfo.support.appendingPathComponent("going-back.json")) {
+        self.file = file
+        baseline = (try? JSONDecoder().decode([String: [String: Int]].self, from: Data(contentsOf: file))) ?? [:]
+    }
+
+    /// The first time a version is seen as not the newest, its count so far is the starting point.
+    func record(_ stats: [String: GitHub.Stats]) {
+        var changed = false
+        for (app, stat) in stats {
+            for version in stat.versions.dropFirst() where baseline[app]?[version.version] == nil {
+                baseline[app, default: [:]][version.version] = version.downloads
+                changed = true
+            }
+        }
+        guard changed else { return }
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(baseline).write(to: file, options: .atomic)
+        } catch { Log.warning(.app, "Could not save going-back.json", detail: Log.describe(error)) }
+    }
+
+    /// Downloads of older versions since a newer one came out.
+    func count(_ app: String, _ stat: GitHub.Stats?) -> Int {
+        guard let stat else { return 0 }
+        return stat.versions.dropFirst().reduce(0) { sum, version in
+            sum + max(0, version.downloads - (baseline[app]?[version.version] ?? version.downloads))
+        }
+    }
+
+    /// Per older version, for a closer look.
+    func perVersion(_ app: String, _ stat: GitHub.Stats?) -> [(version: String, count: Int)] {
+        guard let stat else { return [] }
+        return stat.versions.dropFirst().compactMap { version in
+            let n = max(0, version.downloads - (baseline[app]?[version.version] ?? version.downloads))
+            return n > 0 ? (version.version, n) : nil
+        }
     }
 }

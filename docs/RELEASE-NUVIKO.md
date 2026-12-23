@@ -24,7 +24,10 @@ Bug patch = alleen belangrijke fixes (0.2.x); release = nieuwe of betere dingen,
 - (nog niets)
 
 **Nieuw**
-- (nog niets)
+- Terugzetten na een update kan nu ook met één klik vanuit de geschiedenis op de pagina Updates ("Zet 1.5.1 terug…"),
+  naast de bestaande knop op de pagina van de app. Zonder internet, instellingen blijven.
+- Developer Mode, Releases: "Terug naar een oudere versie" telt per app de downloads van een oudere versie terwijl er al
+  een nieuwere was (alleen GitHub-totalen per versie, vanaf nu; terugzetten zonder download telt niet).
 
 Nog open: de melding "Achtergrondonderdelen toegevoegd" van macOS komt na elke update terug, omdat de apps ad-hoc
 ondertekend zijn. Idee: één eigen (zelf gemaakt) ondertekeningscertificaat voor alle apps, eerst testen.

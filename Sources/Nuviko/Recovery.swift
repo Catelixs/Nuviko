@@ -9,7 +9,7 @@ import CryptoKit
 /// GitHub token. Not in it: the log, caches, previous versions, the unlock code of this Mac (that only fits this Mac).
 enum Recovery {
     static let fileExtension = "nuvikoherstel"
-    static let files = ["settings.json", "history.json", "downloads.json", "visitors.json", "own-downloads.json", "links.json"]
+    static let files = ["settings.json", "history.json", "downloads.json", "visitors.json", "own-downloads.json", "going-back.json", "links.json"]
     private static let rounds = 300_000
 
     enum Problem: Error { case wrongPassword, notARecoveryFile, newerVersion }

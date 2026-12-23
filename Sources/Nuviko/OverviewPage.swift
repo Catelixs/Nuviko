@@ -20,6 +20,7 @@ struct OverviewPage: View {
                 VStack(spacing: 10) { ForEach(hub.apps) { row($0) } }
                 if let problem = projects.problem { Note(problem) }
                 DownloadsSection(hub: hub, projects: projects)
+                GoingBackSection(hub: hub, projects: projects)
                 folder
             }
             .padding(.horizontal, 24).padding(.vertical, 6).frame(maxWidth: 1100).frame(maxWidth: .infinity)
@@ -156,6 +157,40 @@ struct OwnDownloadsRow: View {
             Button(L("Cancel"), role: .cancel) {}
         } message: {
             Text(L("GitHub counts every download and cannot tell who it was. From now on Nuviko only shows downloads of others. Installs and updates through Nuviko on this Mac are left out by themselves. You can always count them again."))
+        }
+    }
+}
+
+
+/// Do people go back to an older version after an update? Only GitHub's totals per version.
+struct GoingBackSection: View {
+    @ObservedObject var hub: Hub
+    @ObservedObject var projects: Projects
+    @ObservedObject private var goingBack = GoingBack.shared
+
+    var body: some View {
+        let apps = hub.apps.filter { projects.stats[$0.id] != nil }
+        if !apps.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Heading(title: L("Back to an older version")) { EmptyView() }
+                Panel(spacing: 8) {
+                    ForEach(apps) { app in
+                        let stat = projects.stats[app.id]
+                        let total = goingBack.count(app.id, stat)
+                        HStack(spacing: 10) {
+                            AppIconView(app: app, installed: hub.installed[app.id], size: 22)
+                            Text(app.name).font(.system(size: 13, weight: .semibold)).frame(width: 90, alignment: .leading)
+                            Text(total == 0 ? L("Nobody went back") : total == 1 ? L("1 download of an older version")
+                                 : L("%d downloads of an older version", total))
+                                .font(.system(size: 13)).foregroundColor(total == 0 ? .secondary : .primary)
+                            Spacer()
+                            Text(goingBack.perVersion(app.id, stat).prefix(3).map { "v\($0.version): \($0.count)" }.joined(separator: " · "))
+                                .font(.system(size: 12)).foregroundColor(.secondary)
+                        }
+                    }
+                    Note(L("Downloads of a version while a newer one was already out, counted from now on with GitHub's totals per version. Nothing about people. Going back with “Put it back” needs no download and is not counted; your own downloads are left out."))
+                }
+            }
         }
     }
 }
