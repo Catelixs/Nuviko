@@ -34,5 +34,7 @@ Test without going offline: start a debug build with `NUVIKO_OFFLINE=1`. Everyth
 - During a GitHub break (60 questions an hour without an account) Nuviko shows the last answers it remembers, also "Coming soon".
 
 ## Nuviko itself
+- Own downloads do not count (`own-downloads.json` in Nuviko's data folder). A test that downloads a real release of an app
+  from GitHub counts there too: avoid it (use `NUVIKO_GITHUB` with answers of your own), or add the download to that file.
 - `Shared/` is the source of the shared files for every app; Nuviko compiles its own copies in `Sources/Nuviko/`.
 - Release flow and test hooks: see `docs/ONTWIKKELING.md` and `docs/RELEASE-NUVIKO.md`.

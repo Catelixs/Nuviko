@@ -26,6 +26,8 @@ enum GitHub {
         var releases = 0
         /// Of every disk image ever published.
         var downloads = 0
+        /// Downloads the maker marked as their own, already taken off `downloads`.
+        var mine = 0
         var lastPush: Date?
         /// Downloads of each published version, newest first.
         var versions: [VersionCount] = []

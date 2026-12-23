@@ -28,6 +28,17 @@ enum Translations {
     static var locale: Locale { Locale(identifier: language == "nl" ? "nl_NL" : "en_GB") }
 
     static let dutch: [String: String] = [
+        "No app of the family is open, so none can answer. Open one and ask again.": "Er is geen app van de familie open, dus niemand kan antwoorden. Open er een en vraag het opnieuw.",
+        "All %d open apps answered.": "Alle %d open apps antwoordden.",
+        "%d of %d open apps answered. No answer from: %@": "%d van %d open apps antwoordden. Geen antwoord van: %@",
+        "Nuviko starts again by itself.": "Nuviko start daarna vanzelf opnieuw.",
+        "Every download counts, also your own tests and installs.": "Elke download telt mee, ook je eigen tests en installaties.",
+        "Without %d downloads of your own.": "Zonder %d eigen downloads.",
+        "These were all mine…": "Dit waren allemaal de mijne…",
+        "Count them again": "Tel ze weer mee",
+        "Were all downloads until now your own?": "Waren alle downloads tot nu toe van jezelf?",
+        "Yes, leave them out": "Ja, laat ze weg",
+        "GitHub counts every download and cannot tell who it was. From now on Nuviko only shows downloads of others. Installs and updates through Nuviko on this Mac are left out by themselves. You can always count them again.": "GitHub telt elke download en kan niet zien wie het was. Vanaf nu laat Nuviko alleen downloads van anderen zien. Installaties en updates via Nuviko op deze Mac laat hij vanzelf weg. Je kunt ze altijd weer laten meetellen.",
         "Installing and updating work again once you are online. Your apps work as usual.": "Installeren en bijwerken lukt weer zodra je online bent. Je apps werken gewoon.",
         "You are offline. Installing and updating work again once you are online.": "Je bent offline. Installeren en bijwerken lukt weer zodra je online bent.",
         "You are offline": "Je bent offline",

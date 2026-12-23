@@ -6,8 +6,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-VERSION="0.1.5"
-BUILD="6"
+VERSION="0.1.6"
+BUILD="7"
 
 NAME="Nuviko"
 BUNDLE_ID="io.github.catelixs.nuviko"

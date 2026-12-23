@@ -173,3 +173,45 @@ struct UpdateSettings: View {
         Text(L("Nuviko then asks GitHub for the newest version of itself and of your apps. Nothing about you or your Mac is sent.")).font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 }
+
+/// Nuviko itself on the updates page, like the other apps.
+struct NuvikoUpdateRow: View {
+    @ObservedObject private var updates = Updates.shared
+    @ObservedObject private var online = NuvikoOnline.shared
+    @Environment(\.style) private var style
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Nuviko").font(.system(size: 14, weight: .semibold))
+                Text(line).font(.system(size: 12)).foregroundColor(.secondary)
+            }
+            Spacer()
+            if updates.state == .checking || updates.state == .installing { ProgressView().controlSize(.small) }
+            if let release = updates.available {
+                Button(Updater.canInstall ? L("Update") : L("Go to download")) { updates.install(release) }
+                    .buttonStyle(.borderedProminent).disabled(!online.isOnline)
+            } else {
+                Button(L("Check now")) { updates.check() }
+                    .disabled(updates.state == .checking || updates.state == .installing || !online.isOnline)
+            }
+        }
+        .controlSize(.regular)
+        .padding(14)
+        .background(style.shape().fill(Color(nsColor: style.box)))
+        .overlay(style.shape().strokeBorder(Color(nsColor: style.border), lineWidth: 1))
+    }
+
+    private var line: String {
+        let now = L("Version %@", AppInfo.version)
+        switch updates.state {
+        case .unknown: return now
+        case .checking: return now + " · " + L("Checking…")
+        case .latest: return now + " · " + L("You have the latest version")
+        case .failed: return now + " · " + L("Could not check. Are you online?")
+        case .available(let release): return L("Version %@ → %@", AppInfo.version, release.version)
+        case .installing: return L("Installing…") + " " + L("Nuviko starts again by itself.")
+        }
+    }
+}

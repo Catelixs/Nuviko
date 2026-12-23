@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             DispatchQueue.main.async { self?.showUpdateCount() }
         }.store(in: &subscriptions)
         // The menu bar shows how many updates there are.
-        hub.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
+        hub.objectWillChange.merge(with: Updates.shared.objectWillChange).receive(on: DispatchQueue.main).sink { [weak self] _ in
             DispatchQueue.main.async { self?.showUpdateCount() }
         }.store(in: &subscriptions)
         keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -143,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private func showUpdateCount() {
         guard let button = statusItem?.button else { return }
-        let count = settings.values.menuShowsCount ? hub.updates.count : 0
+        let count = settings.values.menuShowsCount ? hub.updates.count + (Updates.shared.available == nil ? 0 : 1) : 0
         button.image = NSImage(systemSymbolName: count > 0 ? "square.stack.3d.up.fill" : "square.stack.3d.up", accessibilityDescription: AppInfo.displayName)
         button.imagePosition = .imageLeading
         button.title = count > 0 ? " \(count)" : ""

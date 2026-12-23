@@ -372,6 +372,30 @@ struct NuvikoTests {
         #expect(WaveLine(from: 0.5, to: 0.2).path(in: CGRect(x: 0, y: 0, width: 100, height: 10)).isEmpty)
     }
 
+    @Test func ownDownloadsAreLeftOut() throws {
+        // Marked by hand on the 20th: the 12 downloads until then were all mine, also on the days before.
+        // One install through Nuviko on the 22nd.
+        let own = OwnDownloads(testing: [
+            .init(app: "velieko", version: "1.0", day: "2026-12-20", count: 12, allBefore: true),
+            .init(app: "velieko", version: "1.1", day: "2026-12-22", count: 1, allBefore: false),
+        ])
+        let history = DownloadHistory(testing: [
+            "2026-12-18": ["velieko": 5], "2026-12-20": ["velieko": 12], "2026-12-21": ["velieko": 15], "2026-12-22": ["velieko": 17],
+        ], own: own)
+        // Others: 0, 0, 3, 4 (17 minus 12 minus my install).
+        #expect(history.totals.map(\.downloads) == [0, 0, 3, 4])
+        #expect(history.perDay("velieko").map(\.downloads) == [0, 3, 1])
+        #expect(own.mine("velieko", version: "1.0", raw: 14) == 12)
+        #expect(own.mine("velieko", version: "1.0", raw: 10) == 10)
+        var stats = GitHub.Stats()
+        stats.downloads = 20
+        stats.versions = [.init(version: "1.1", date: nil, downloads: 4), .init(version: "1.0", date: nil, downloads: 16)]
+        let others = own.others(stats, app: "velieko")
+        #expect(others.downloads == 7 && others.mine == 13)
+        #expect(others.versions.map(\.downloads) == [3, 4])
+        #expect(own.others(stats, app: "curviko").downloads == 20)
+    }
+
     @Test func growthNeverDropsAndOnlyCountsTotals() throws {
         let day = DateFormatter()
         day.locale = Locale(identifier: "en_US_POSIX")

@@ -11,6 +11,7 @@ struct OverviewPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 totals
+                OwnDownloadsRow(projects: projects)
                 GrowthSection(hub: hub, projects: projects)
                 Heading(title: L("Apps")) {
                     if projects.isLoading { ProgressView().controlSize(.small) }
@@ -77,7 +78,7 @@ struct OverviewPage: View {
             column(L("On GitHub"), release.map { "v\($0.version)" } ?? (hub.unpublished.contains(app.id) ? L("Nothing yet") : "?"), release?.date.map { $0.ago })
             column(L("On this Mac"), here.map { "v\($0)" } ?? "–", here == nil ? nil : here == release?.version ? L("newest") : L("older"))
             column(L("Source"), local?.version.map { "v\($0)" } ?? "–", sourceNote(app, local), warn: isAhead(app), width: 190)
-            column(L("Downloads"), stats.map { $0.downloads.formatted() } ?? "…", release.map { L("%d of this version", $0.downloads) })
+            column(L("Downloads"), stats.map { $0.downloads.formatted() } ?? "…", release.map { release in L("%d of this version", stats?.versions.first { $0.version == release.version }?.downloads ?? release.downloads) })
             column(L("Issues"), stats.map { "\($0.openIssues)" } ?? "…", stats.map { L("%d stars", $0.stars) }, warn: (stats?.openIssues ?? 0) > 0)
             Spacer(minLength: 0)
             Menu {
@@ -129,6 +130,32 @@ struct OverviewPage: View {
                 }
             }
             Note(L("Nuviko looks in this folder for the source of each app, and shows its version and what is not on GitHub yet. Only read, nothing is changed."))
+        }
+    }
+}
+
+/// Leaves the maker's own downloads out of the counts: GitHub counts every download and cannot tell who it was.
+struct OwnDownloadsRow: View {
+    @ObservedObject var projects: Projects
+    @ObservedObject private var own = OwnDownloads.shared
+    @Local private var asks = false
+
+    var body: some View {
+        let mine = projects.stats.values.reduce(0) { $0 + $1.mine }
+        HStack(spacing: 8) {
+            Image(systemName: "person.crop.circle.badge.minus").foregroundColor(.secondary)
+            Text(mine == 0 ? L("Every download counts, also your own tests and installs.") : L("Without %d downloads of your own.", mine))
+                .font(.system(size: 12)).foregroundColor(.secondary)
+            Spacer()
+            Button(L("These were all mine…")) { asks = true }.disabled(projects.raw.isEmpty)
+            if !own.isEmpty { Button(L("Count them again")) { own.forget() } }
+        }
+        .controlSize(.small)
+        .confirmationDialog(L("Were all downloads until now your own?"), isPresented: $asks) {
+            Button(L("Yes, leave them out")) { own.markAllAsMine(projects.raw) }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("GitHub counts every download and cannot tell who it was. From now on Nuviko only shows downloads of others. Installs and updates through Nuviko on this Mac are left out by themselves. You can always count them again."))
         }
     }
 }

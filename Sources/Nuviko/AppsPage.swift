@@ -119,13 +119,15 @@ struct SearchField: View {
 struct UpdateSummary: View {
     @ObservedObject var hub: Hub
     @ObservedObject private var online = NuvikoOnline.shared
+    @ObservedObject private var nuviko = Updates.shared
     @Environment(\.style) private var style
 
     var body: some View {
         let updates = hub.updates
         HStack(spacing: 14) {
-            Image(systemName: !online.isOnline ? "wifi.slash" : updates.isEmpty ? "checkmark.seal.fill" : "arrow.down.circle.fill")
-                .font(.system(size: 30)).foregroundColor(!online.isOnline ? .orange : updates.isEmpty ? .green : style.accentColor)
+            let none = updates.isEmpty && nuviko.available == nil
+            Image(systemName: !online.isOnline ? "wifi.slash" : none ? "checkmark.seal.fill" : "arrow.down.circle.fill")
+                .font(.system(size: 30)).foregroundColor(!online.isOnline ? .orange : none ? .green : style.accentColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(headline(updates)).font(.system(size: 16, weight: .semibold))
                 Text(online.isOnline ? detail : L("Installing and updating work again once you are online. Your apps work as usual."))
@@ -150,6 +152,7 @@ struct UpdateSummary: View {
         if hub.lastCheck == nil && hub.isChecking { return L("Looking for new versions…") }
         if !online.isOnline { return L("You are offline") }
         if hub.isOffline { return L("GitHub could not be reached") }
+        if updates.isEmpty, nuviko.available != nil { return L("A new version of %@", "Nuviko") }
         switch updates.count {
         case 0: return hub.installed.isEmpty ? L("Choose an app to begin") : L("All your apps are up to date")
         case 1: return L("A new version of %@", updates[0].name)

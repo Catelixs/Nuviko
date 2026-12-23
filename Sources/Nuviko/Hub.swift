@@ -277,6 +277,8 @@ final class Hub: ObservableObject {
         guard !isChecking else { return }
         if quietly && (!AppSettings.shared.values.checksForUpdates || SafeStart.isOn) { return }
         isChecking = true
+        // "Check now" is also for Nuviko itself.
+        if !quietly { Updates.shared.check() }
         Log.info(.update, quietly ? "Checking for new versions (automatic)" : "Checking for new versions")
         if let fresh = await Catalog.fetch(), fresh != apps { apps = fresh; scan() }
         scan()
@@ -347,6 +349,8 @@ final class Hub: ObservableObject {
             scan()
             Log.info(category, "Done: \(release.version) is at \(Log.mask(place))", app: app.id)
             record(app, from: old, to: release.version, succeeded: true)
+            // The maker's own download does not count as someone else's.
+            OwnDownloads.shared.note(app.id, version: release.version)
             // Back to an older one: it stays there until you update it yourself. The newest one: it updates by itself again.
             AppSettings.shared.change { $0.held[app.id] = isOlder ? release.version : nil }
             if existing == nil {

@@ -9,6 +9,7 @@ struct UpdatesPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 UpdateSummary(hub: hub)
+                NuvikoUpdateRow()
                 let ready = hub.apps.filter { hub.state($0).isUpdate }
                 if !ready.isEmpty {
                     SettingsGroup(L("Ready to update")) {

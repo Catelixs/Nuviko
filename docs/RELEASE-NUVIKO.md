@@ -8,7 +8,8 @@ apps met Nuviko en zijn golf bovenop; geen ster meer) uitgebracht op 22 december
 voor Ikooniko (sticker in plaats van sterretje) en een stapel-symbool in de menubalk en de rondleiding. Nuviko 0.1.4: blok Groei in Developer Mode (downloads per week,
 bezoekers en bron, bezoekers die downloaden, nieuwste versie), per app en voor alle apps; alleen totalen van GitHub. Nuviko 0.1.5: label "Werkversie" voor eigen builds
 buiten Programma's (Developer Mode; Nuviko blijft eraf), tijdens een GitHub-pauze het laatst bekende antwoord (ook "Binnenkort"),
-en een melding "Je bent offline" (gedeeld bestand `Shared/NuvikoOffline.swift`, voor alle apps); installeren wacht tot je online bent.
+en een melding "Je bent offline" (gedeeld bestand `Shared/NuvikoOffline.swift`, voor alle apps); installeren wacht tot je online bent. Nuviko 0.1.6: Nuviko zelf op de pagina Updates (en "Nu zoeken" kijkt ook naar Nuviko),
+"Vraag alle apps" zegt wie antwoordde, en eigen downloads tellen niet mee (knop bij Releases; installaties via Nuviko vanzelf).
 
 Nog open: de melding "Achtergrondonderdelen toegevoegd" van macOS komt na elke update terug, omdat de apps ad-hoc
 ondertekend zijn. Idee: één eigen (zelf gemaakt) ondertekeningscertificaat voor alle apps, eerst testen.

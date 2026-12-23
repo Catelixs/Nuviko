@@ -16,7 +16,10 @@ final class Projects: ObservableObject {
     }
 
     @Published private(set) var local: [String: Local] = [:]
-    @Published private(set) var stats: [String: GitHub.Stats] = [:]
+    /// As GitHub counts it, with the maker's own downloads.
+    @Published private(set) var raw: [String: GitHub.Stats] = [:]
+    /// Without the downloads the maker marked as their own.
+    var stats: [String: GitHub.Stats] { Dictionary(uniqueKeysWithValues: raw.map { ($0.key, OwnDownloads.shared.others($0.value, app: $0.key)) }) }
     @Published private(set) var isLoading = false
     @Published private(set) var problem: String?
 
@@ -44,7 +47,7 @@ final class Projects: ObservableObject {
                 }
             }
         }
-        stats.merge(fresh) { $1 }
+        raw.merge(fresh) { $1 }
         DownloadHistory.shared.record(fresh.mapValues(\.downloads))
         TrafficHistory.shared.record(fresh.compactMapValues(\.traffic))
         local = await found
@@ -105,7 +108,9 @@ final class DownloadHistory: ObservableObject {
     static let shared = DownloadHistory()
 
     /// "2026-12-22" → app id → total downloads that day.
+    /// As GitHub counts it; the maker's own downloads are taken off when it is read.
     @Published private(set) var days: [String: [String: Int]]
+    private let own: OwnDownloads
     private var file: URL { AppInfo.support.appendingPathComponent("downloads.json") }
 
     private static let format: DateFormatter = {
@@ -117,10 +122,14 @@ final class DownloadHistory: ObservableObject {
 
     private init() {
         days = (try? JSONDecoder().decode([String: [String: Int]].self, from: Data(contentsOf: AppInfo.support.appendingPathComponent("downloads.json")))) ?? [:]
+        own = .shared
     }
 
     /// For the tests: counts that are never saved.
-    init(testing days: [String: [String: Int]]) { self.days = days }
+    init(testing days: [String: [String: Int]], own: OwnDownloads = OwnDownloads(testing: [])) {
+        self.days = days
+        self.own = own
+    }
 
     func record(_ totals: [String: Int]) {
         guard !totals.isEmpty else { return }
@@ -165,8 +174,8 @@ final class DownloadHistory: ObservableObject {
     }
 
     private func count(_ app: String, _ key: String) -> Int {
-        if let value = days[key]?[app] { return value }
-        return days.keys.filter { $0 < key }.sorted().last { days[$0]?[app] != nil }.flatMap { days[$0]?[app] } ?? 0
+        let raw = days[key]?[app] ?? days.keys.filter { $0 < key }.sorted().last { days[$0]?[app] != nil }.flatMap { days[$0]?[app] } ?? 0
+        return raw - own.mine(app, day: key, raw: raw)
     }
 
     /// The total of all apps on each day that was counted, oldest first.
@@ -229,5 +238,103 @@ final class TrafficHistory: ObservableObject {
             if let app { return days[key]?[app].map { (date, $0) } }
             return (date, days[key]?.values.reduce(0, +) ?? 0)
         }
+    }
+}
+
+/// The maker's own downloads, so the counts show only other people. GitHub counts every download and cannot tell who
+/// did it; Nuviko only knows what happened on this Mac. Only with developer access, only numbers, only on this Mac.
+final class OwnDownloads: ObservableObject {
+    static let shared = OwnDownloads()
+
+    struct Entry: Codable, Equatable {
+        var app: String
+        var version: String
+        /// "2026-12-23"
+        var day: String
+        var count: Int
+        /// Marked by hand: every download until that day was the maker's own, also on the days before it.
+        var allBefore: Bool
+    }
+
+    @Published private(set) var entries: [Entry]
+    private let saves: Bool
+    private static var file: URL { AppInfo.support.appendingPathComponent("own-downloads.json") }
+    private static let format: DateFormatter = {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return format
+    }()
+
+    private init() {
+        entries = (try? JSONDecoder().decode([Entry].self, from: Data(contentsOf: Self.file))) ?? []
+        saves = true
+    }
+
+    /// For the tests: entries that are never saved.
+    init(testing entries: [Entry]) {
+        self.entries = entries
+        saves = false
+    }
+
+    var isEmpty: Bool { entries.isEmpty }
+
+    /// Nuviko downloaded a version on this Mac, for the maker.
+    func note(_ app: String, version: String, on date: Date = Date()) {
+        guard AppInfo.isDeveloper else { return }
+        entries.append(Entry(app: app, version: version, day: Self.format.string(from: date), count: 1, allBefore: false))
+        save()
+    }
+
+    /// Everything GitHub counts now was the maker's own: tests, installs, updates.
+    func markAllAsMine(_ raw: [String: GitHub.Stats], on date: Date = Date()) {
+        let day = Self.format.string(from: date)
+        for (app, stats) in raw {
+            for version in stats.versions {
+                let more = version.downloads - mine(app, version: version.version, raw: version.downloads)
+                if more > 0 { entries.append(Entry(app: app, version: version.version, day: day, count: more, allBefore: true)) }
+            }
+        }
+        save()
+    }
+
+    /// Counts every download again.
+    func forget() {
+        entries = []
+        save()
+    }
+
+    /// How many of the downloads of one version were the maker's own.
+    func mine(_ app: String, version: String, raw: Int) -> Int {
+        min(raw, entries.filter { $0.app == app && $0.version == version }.reduce(0) { $0 + $1.count })
+    }
+
+    /// How many of the downloads of an app until a day were the maker's own. Marked by hand counts for the days before
+    /// too: until then everything was the maker's own.
+    func mine(_ app: String, day: String, raw: Int) -> Int {
+        let own = entries.filter { $0.app == app && ($0.allBefore || $0.day <= day) }.reduce(0) { $0 + $1.count }
+        return min(raw, own)
+    }
+
+    /// The counts of GitHub without the maker's own downloads.
+    func others(_ stats: GitHub.Stats, app: String) -> GitHub.Stats {
+        guard !entries.isEmpty else { return stats }
+        var result = stats
+        result.versions = stats.versions.map {
+            GitHub.VersionCount(version: $0.version, date: $0.date, downloads: $0.downloads - mine(app, version: $0.version, raw: $0.downloads))
+        }
+        result.mine = stats.downloads - result.versions.reduce(0) { $0 + $1.downloads }
+        result.downloads -= result.mine
+        return result
+    }
+
+    private func save() {
+        // Every count on screen changes with it.
+        Projects.shared.objectWillChange.send()
+        DownloadHistory.shared.objectWillChange.send()
+        guard saves else { return }
+        try? FileManager.default.createDirectory(at: AppInfo.support, withIntermediateDirectories: true)
+        if entries.isEmpty { try? FileManager.default.removeItem(at: Self.file) }
+        else { try? JSONEncoder().encode(entries).write(to: Self.file, options: .atomic) }
     }
 }

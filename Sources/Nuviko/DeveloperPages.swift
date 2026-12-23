@@ -360,6 +360,8 @@ struct LogRow: View {
 struct IntegrationsPage: View {
     @ObservedObject var hub: Hub
     @ObservedObject private var links = Links.shared
+    @Local private var asking = false
+    @Local private var answer: String?
 
     var body: some View {
         ScrollView {
@@ -368,7 +370,9 @@ struct IntegrationsPage: View {
                     Text(L("Nuviko Link %@", Links.version)).font(.system(size: 14, weight: .semibold))
                     Note(L("The apps answer Nuviko through notifications of macOS. Only harmless values go back and forth, such as the name of a theme. Older versions of an app do not answer; they connect after an update."))
                     HStack {
-                        Button(L("Ask all apps")) { links.askAll() }
+                        Button(L("Ask all apps")) { askAll() }.disabled(asking)
+                        if asking { ProgressView().controlSize(.small) }
+                        if let answer { Text(answer).font(.system(size: 12)).foregroundColor(.secondary) }
                         Spacer()
                     }.controlSize(.small)
                 }
@@ -386,6 +390,26 @@ struct IntegrationsPage: View {
             .padding(.horizontal, 24).padding(.vertical, 6).frame(maxWidth: 900).frame(maxWidth: .infinity)
         }
         .onAppear { links.askAll() }
+    }
+
+    /// Asks, waits a moment, and says who answered: an app that is closed cannot answer.
+    private func askAll() {
+        let start = Date()
+        asking = true
+        answer = nil
+        links.askAll()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            let open = hub.apps.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
+            let answered = open.filter { (links.links[$0.bundleID]?.lastContact ?? .distantPast) >= start }
+            if open.isEmpty { answer = L("No app of the family is open, so none can answer. Open one and ask again.") }
+            else if answered.count == open.count { answer = L("All %d open apps answered.", open.count) + " " + Date().time }
+            else {
+                let silent = open.filter { app in !answered.contains { $0.id == app.id } }.map(\.name).joined(separator: ", ")
+                answer = L("%d of %d open apps answered. No answer from: %@", answered.count, open.count, silent)
+            }
+            asking = false
+        }
     }
 }
 

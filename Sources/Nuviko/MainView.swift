@@ -62,7 +62,7 @@ struct MainView: View {
             } else if AppInfo.isRunningFromDownload {
                 Text(L("Tip: drag Nuviko to Applications, so it can keep your apps up to date.")).font(.system(size: 12)).foregroundColor(.orange)
             } else if let release = updates.available {
-                Button(L("A new Nuviko is ready: version %@", release.version)) { navigation.tab = .settings }.buttonStyle(.link).font(.system(size: 12))
+                Button(L("A new Nuviko is ready: version %@", release.version)) { navigation.tab = .updates }.buttonStyle(.link).font(.system(size: 12))
             } else {
                 Text(L("Free and open source. No account, no tracking.")).font(.system(size: 12)).foregroundColor(.secondary)
             }
@@ -74,6 +74,7 @@ struct MainView: View {
 /// The pages, with the ones for developers in a part of their own.
 private struct Sidebar: View {
     @ObservedObject var hub: Hub
+    @ObservedObject private var updates = Updates.shared
     @ObservedObject var navigation: Navigation
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var access = DevAccess.shared
@@ -101,7 +102,7 @@ private struct Sidebar: View {
 
     private func item(_ tab: Tab) -> some View {
         let isOn = navigation.tab == tab
-        let count = tab == .updates ? hub.updates.count : 0
+        let count = tab == .updates ? hub.updates.count + (updates.available == nil ? 0 : 1) : 0
         return Button { navigation.tab = tab; if tab == .library { navigation.detail = nil } } label: {
             HStack(spacing: 9) {
                 Image(systemName: tab.symbol).font(.system(size: 13, weight: .medium)).frame(width: 18)
