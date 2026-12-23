@@ -454,4 +454,14 @@ struct NuvikoTests {
             #expect(english.matches(of: #/%[@d]/#).map { String($0.0) } == dutch.matches(of: #/%[@d]/#).map { String($0.0) }, "\(english)")
         }
     }
+
+    /// A picture in another language falls back to the English one at the same place, so the lists must be as long.
+    @Test func translatedPicturesLineUpWithTheEnglishOnes() {
+        for app in Catalog.builtIn {
+            guard let english = app.screenshots["en"] else { continue }
+            for (language, list) in app.screenshots where language != "en" {
+                #expect(list.count == english.count, "\(app.name) \(language)")
+            }
+        }
+    }
 }

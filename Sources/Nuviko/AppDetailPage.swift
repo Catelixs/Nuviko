@@ -25,7 +25,7 @@ struct AppDetailPage: View {
                     }
                     Spacer(minLength: 0)
                 }
-                if !app.screenshotURLs.isEmpty { Screenshots(urls: app.screenshotURLs) }
+                if !app.screenshotURLs.isEmpty { Screenshots(urls: app.screenshotURLs, fallback: app.fallbackScreenshotURLs) }
                 HStack(alignment: .top, spacing: 16) {
                     VStack(alignment: .leading, spacing: 16) {
                         SettingsGroup(L("About %@", app.name)) {
@@ -198,11 +198,17 @@ private struct VersionRow: View {
 /// Pictures of the app, from its own page on GitHub. When one cannot be loaded, it is left out.
 private struct Screenshots: View {
     let urls: [URL]
+    var fallback: [URL] = []
     @Environment(\.style) private var style
     @Local private var failed: Set<URL> = []
 
     var body: some View {
-        let shown = urls.filter { !failed.contains($0) }
+        // A picture that does not load is replaced by the English one at the same place, or left out.
+        let shown = urls.indices.compactMap { i -> URL? in
+            if !failed.contains(urls[i]) { return urls[i] }
+            guard i < fallback.count, !failed.contains(fallback[i]) else { return nil }
+            return fallback[i]
+        }.reduce(into: [URL]()) { if !$0.contains($1) { $0.append($1) } }
         if !shown.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {

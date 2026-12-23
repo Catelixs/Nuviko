@@ -22,6 +22,9 @@ Bug patch = alleen belangrijke fixes (0.2.x); release = nieuwe of betere dingen,
 - Opnieuw installeren van een versie die er al staat, deed een nieuwe download en bewaarde hem als zijn eigen
   "vorige versie". Nu gebeurt er niets.
 - Op een lege Mac geen groen vinkje meer bij "Kies een app om te beginnen".
+- Curviko in het Nederlands toonde geen plaatjes (de Nederlandse plaatjes bestaan niet meer in Curviko). Nu de Engelse,
+  en voortaan valt elk plaatje dat niet laadt vanzelf terug op het Engelse.
+- Teksten in de bibliotheek zonder getallen die verouderen ("tientallen thema's" in plaats van "36"), en "Spoor" zoals in Curviko.
 
 **Nieuw**
 - (nog niets)

@@ -53,8 +53,11 @@ struct CatalogApp: Codable, Identifiable, Equatable {
     }
 
     /// Pictures that may be shown: https on GitHub only.
-    var screenshotURLs: [URL] {
-        (screenshots[Translations.language] ?? screenshots["en"] ?? []).compactMap(URL.init).filter { $0.scheme == "https" && $0.host?.hasSuffix("githubusercontent.com") == true }
+    var screenshotURLs: [URL] { Self.safe(screenshots[Translations.language] ?? screenshots["en"] ?? []) }
+    /// The English pictures, for a picture in the own language that does not load (removed or renamed in the app's repository).
+    var fallbackScreenshotURLs: [URL] { Self.safe(screenshots["en"] ?? []) }
+    private static func safe(_ list: [String]) -> [URL] {
+        list.compactMap(URL.init).filter { $0.scheme == "https" && $0.host?.hasSuffix("githubusercontent.com") == true }
     }
 
     init(from decoder: Decoder) throws {
@@ -77,10 +80,10 @@ enum Catalog {
                    summary: ["en": "Live wallpapers for your Mac: your own videos and photos, or calm, moving landscapes. With a clock on your desktop.",
                              "nl": "Bewegende achtergronden voor je Mac: je eigen video's en foto's, of rustige, bewegende landschappen. Met een klok op je bureaublad."],
                    minimumSystem: "13.0", symbol: "photo.on.rectangle.angled", colours: ["#3FA9F5", "#7A4DFF"],
-                   features: ["en": ["Your own videos, GIFs and photos as wallpaper", "Eight live templates, such as Aurora and Mountain Day",
+                   features: ["en": ["Your own videos, GIFs and photos as wallpaper", "Live templates, such as Aurora and Mountain Day",
                                      "A clock on your desktop, in any font", "Desktop, lock screen and screen saver, on every screen",
                                      "Battery, Balanced or Quality: you choose"],
-                              "nl": ["Je eigen video's, GIF's en foto's als achtergrond", "Acht live sjablonen, zoals Poollicht en Bergdag",
+                              "nl": ["Je eigen video's, GIF's en foto's als achtergrond", "Live sjablonen, zoals Poollicht en Bergdag",
                                      "Een klok op je bureaublad, in elk lettertype", "Bureaublad, vergrendelscherm en schermbeveiliging, op elk scherm",
                                      "Batterij, Gebalanceerd of Kwaliteit: jij kiest"]],
                    screenshots: ["en": [raw("Velieko", "docs/images/venster.png"), raw("Velieko", "docs/images/sjablonen.jpg")],
@@ -88,25 +91,24 @@ enum Catalog {
         CatalogApp(id: "curviko", name: "Curviko", bundleID: "io.github.catelixs.curviko", repository: "catelixs/Curviko",
                    slogan: ["en": "Make your cursor your own.", "nl": "Maak je cursor van jezelf."],
                    summary: ["en": "Custom cursors, trails, motion blur, click effects and a little buddy that follows your mouse.",
-                             "nl": "Eigen cursors, sporen, bewegingsonscherpte, klikeffecten en een vriendje dat je muis volgt."],
+                             "nl": "Eigen cursors, een spoor, bewegingsonscherpte, klikeffecten en een vriendje dat je muis volgt."],
                    minimumSystem: "14.0", symbol: "cursorarrow.motionlines", colours: ["#FF9F2E", "#FF5CA8"],
-                   features: ["en": ["36 themes for your cursor, most of them moving", "Your own cursor from an emoji, a photo, a GIF or pixel art",
+                   features: ["en": ["Dozens of themes for your cursor, most of them moving", "Your own cursor from an emoji, a photo, a GIF or pixel art",
                                      "Trails, motion blur and click effects", "Up to six buddies that follow your cursor",
                                      "Handy tools: find my cursor, spotlight and presentation mode"],
-                              "nl": ["36 thema's voor je cursor, de meeste bewegen", "Je eigen cursor van een emoji, foto, GIF of pixelart",
-                                     "Sporen, bewegingsonscherpte en klikeffecten", "Tot zes vriendjes die je cursor volgen",
+                              "nl": ["Tientallen thema's voor je cursor, de meeste bewegen", "Je eigen cursor van een emoji, foto, GIF of pixelart",
+                                     "Spoor, bewegingsonscherpte en klikeffecten", "Tot zes vriendjes die je cursor volgen",
                                      "Handige hulpjes: vind mijn cursor, spotlight en presentatiemodus"]],
-                   screenshots: ["en": [raw("Curviko", "docs/images/cursors.png"), raw("Curviko", "docs/images/themes.png"), raw("Curviko", "docs/images/buddy.png")],
-                                 "nl": [raw("Curviko", "docs/images/cursors-nl.png"), raw("Curviko", "docs/images/themes-nl.png"), raw("Curviko", "docs/images/buddy-nl.png")]]),
+                   screenshots: ["en": [raw("Curviko", "docs/images/cursors.png"), raw("Curviko", "docs/images/themes.png"), raw("Curviko", "docs/images/buddy.png")]]),
         CatalogApp(id: "widiko", name: "Widiko", bundleID: "io.github.catelixs.widiko", repository: "catelixs/Widiko",
                    slogan: ["en": "Widgets you design yourself.", "nl": "Widgets die je zelf ontwerpt."],
                    summary: ["en": "Desktop widgets for your Mac: clocks, weather, calendar, photos and more. No code, no subscription.",
                              "nl": "Widgets voor je bureaublad: klokken, weer, agenda, foto's en meer. Geen code, geen abonnement."],
                    minimumSystem: "13.0", symbol: "square.grid.2x2.fill", colours: ["#34C76A", "#0A84FF"],
-                   features: ["en": ["54 ready-made widgets: clocks, calendar, weather, photos and more", "Widgets to click: apps, notes, focus timer, habits",
+                   features: ["en": ["Dozens of ready-made widgets: clocks, calendar, weather, photos and more", "Widgets to click: apps, notes, focus timer, habits",
                                      "Put them in place on a preview of your own desktop", "Seven styles with one click, and every detail when you want it",
                                      "Works together with Velieko"],
-                              "nl": ["54 kant-en-klare widgets: klokken, agenda, weer, foto's en meer", "Widgets om op te klikken: apps, notities, focustimer, gewoontes",
+                              "nl": ["Tientallen kant-en-klare widgets: klokken, agenda, weer, foto's en meer", "Widgets om op te klikken: apps, notities, focustimer, gewoontes",
                                      "Zet ze op hun plek in een voorbeeld van je eigen bureaublad", "Zeven stijlen met één klik, en elk detail als je dat wilt",
                                      "Werkt samen met Velieko"]],
                    screenshots: ["en": [raw("Widiko", "docs/venster.png")]]),
@@ -116,10 +118,10 @@ enum Catalog {
                              "nl": "Andere iconen voor je apps en mappen, gekleurde mappen, en pakketten die je hele Mac in één keer een nieuwe stijl geven."],
                    minimumSystem: "14.0", symbol: "app.gift.fill", colours: ["#6FD3FF", "#B04CF0"],
                    features: ["en": ["Other icons for apps and folders, also many at once", "Your own images, symbols, emoji or text",
-                                     "Folder colours and gradients", "17 ready-made styles, and packs for your whole Mac",
+                                     "Folder colours and gradients", "Ready-made styles, and packs for your whole Mac",
                                      "Your icons come back after an app updates"],
                               "nl": ["Andere iconen voor apps en mappen, ook veel tegelijk", "Je eigen afbeeldingen, symbolen, emoji of tekst",
-                                     "Mapkleuren en kleurverlopen", "17 kant-en-klare stijlen, en pakketten voor je hele Mac",
+                                     "Mapkleuren en kleurverlopen", "Kant-en-klare stijlen, en pakketten voor je hele Mac",
                                      "Je iconen komen terug als een app is bijgewerkt"]],
                    screenshots: ["en": [raw("Ikooniko", "docs/images/icons.png"), raw("Ikooniko", "docs/images/packs.png")],
                                  "nl": [raw("Ikooniko", "docs/images/icons-nl.png"), raw("Ikooniko", "docs/images/packs-nl.png")]]),
