@@ -211,14 +211,26 @@ enum AppIcons {
         let key = app.id + (installed?.path ?? "")
         if let image = cache[key] { return image }
         var image: NSImage?
-        if let installed { image = NSWorkspace.shared.icon(forFile: installed.path) }
-        else if let url = Bundle.main.url(forResource: app.name, withExtension: "png", subdirectory: "Icons") {
+        if let installed, installed.pathExtension == "app" { image = NSWorkspace.shared.icon(forFile: installed.path) }
+        else if let url = bundled(app) {
             image = NSImage(contentsOf: url)
         } else if let saved = try? Data(contentsOf: downloaded(app)) {
             image = NSImage(data: saved)
         }
         if let image { cache[key] = image }
         return image
+    }
+
+    /// The picture that comes with Nuviko. A debug build is no app bundle: it takes the one in the repository,
+    /// so test screenshots show the real icons instead of symbols or a folder.
+    private static func bundled(_ app: CatalogApp) -> URL? {
+        if let url = Bundle.main.url(forResource: app.name, withExtension: "png", subdirectory: "Icons") { return url }
+        #if DEBUG
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let file = repo.appendingPathComponent("Resources/Icons/\(app.name).png")
+        if FileManager.default.fileExists(atPath: file.path) { return file }
+        #endif
+        return nil
     }
 
     static func clearDownloaded() {
