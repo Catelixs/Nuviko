@@ -30,8 +30,8 @@ Gratis · geen account · in bèta
 | <img src="docs/images/apps/Velieko.png" width="48"> | **[Velieko](https://github.com/Catelixs/Velieko)** | Bewegende achtergronden: je eigen video's en foto's, of rustige bewegende landschappen, met een klok als je wilt. | ✅ Beschikbaar |
 | <img src="docs/images/apps/Curviko.png" width="48"> | **[Curviko](https://github.com/Catelixs/Curviko)** | Je eigen cursors, sporen, bewegingsonscherpte, klikeffecten en een maatje dat je muis volgt. | ✅ Beschikbaar |
 | <img src="docs/images/apps/Widiko.png" width="48"> | **[Widiko](https://github.com/Catelixs/Widiko)** | Bureaubladwidgets die je zelf ontwerpt: klokken, weer, agenda, foto's en meer. | ✅ Beschikbaar |
-| <img src="docs/images/apps/Ikooniko.png" width="48"> | **Ikooniko** | Andere iconen voor je apps en mappen, en pakketten die je hele Mac in één keer een nieuwe stijl geven. | 🔜 Binnenkort |
-| 🟧 | **Dockiko** | Thema's en meer manieren om het Dock van je Mac een eigen uiterlijk te geven. | 🔜 Binnenkort |
+| <img src="docs/images/apps/Ikooniko.png" width="48"> | **[Ikooniko](https://github.com/Catelixs/Ikooniko)** | Andere iconen voor je apps en mappen, en pakketten die je hele Mac in één keer een nieuwe stijl geven. | ✅ Beschikbaar |
+| <img src="docs/images/apps/Dockiko.png" width="48"> | **Dockiko** | Thema's en meer manieren om het Dock van je Mac een eigen uiterlijk te geven. | 🔜 Binnenkort |
 
 Nieuwe apps verschijnen vanzelf in Nuviko, zonder nieuwe versie van Nuviko.
 

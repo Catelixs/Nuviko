@@ -30,8 +30,8 @@ Free · no account · in beta
 | <img src="docs/images/apps/Velieko.png" width="48"> | **[Velieko](https://github.com/Catelixs/Velieko)** | Live wallpapers: your own videos and photos, or calm moving landscapes, with a clock if you like. | ✅ Available |
 | <img src="docs/images/apps/Curviko.png" width="48"> | **[Curviko](https://github.com/Catelixs/Curviko)** | Your own cursors, trails, motion blur, click effects and a little buddy that follows your mouse. | ✅ Available |
 | <img src="docs/images/apps/Widiko.png" width="48"> | **[Widiko](https://github.com/Catelixs/Widiko)** | Desktop widgets you design yourself: clocks, weather, calendar, photos and more. | ✅ Available |
-| <img src="docs/images/apps/Ikooniko.png" width="48"> | **Ikooniko** | Other icons for your apps and folders, and packs that restyle your whole Mac at once. | 🔜 Soon |
-| 🟧 | **Dockiko** | Themes and more ways to give the Dock of your Mac a look of its own. | 🔜 Soon |
+| <img src="docs/images/apps/Ikooniko.png" width="48"> | **[Ikooniko](https://github.com/Catelixs/Ikooniko)** | Other icons for your apps and folders, and packs that restyle your whole Mac at once. | ✅ Available |
+| <img src="docs/images/apps/Dockiko.png" width="48"> | **Dockiko** | Themes and more ways to give the Dock of your Mac a look of its own. | 🔜 Soon |
 
 New apps show up in Nuviko by themselves, without a new version of Nuviko.
 
