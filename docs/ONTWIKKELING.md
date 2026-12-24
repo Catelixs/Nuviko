@@ -144,6 +144,8 @@ en de laatste commit. Er wordt niets veranderd.
   alle apps van de familie). macOS herkent elke versie dan als dezelfde app en onthoudt toestemmingen na een update. De
   waarschuwing bij de eerste keer openen blijft: daarvoor is een Apple Developer-account nodig (`SIGN_IDENTITY`).
 - Zonder het certificaat (op een andere Mac) werkt alles nog, ad hoc ondertekend.
+- Altijd met hardened runtime (`--options runtime`): een ander programma kan geen eigen code in Nuviko laten meedraaien
+  (`DYLD_INSERT_LIBRARIES`). Nuviko heeft geen extra rechten (entitlements) nodig.
 
 ## Een nieuwe versie
 

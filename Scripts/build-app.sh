@@ -88,7 +88,8 @@ else
   # Without it (on another Mac, or on GitHub) everything still works, ad hoc signed, but macOS asks again after updates.
   OWN="$(security find-identity -p codesigning 2>/dev/null | awk '/"Catelixs Self-Signed"/ { print $2; exit }' || true)"
   if [ -z "$OWN" ]; then echo "Note: no \"Catelixs Self-Signed\" certificate, so ad hoc signed." >&2; fi
-  codesign --force --sign "${OWN:--}" "$APP"
+  # Hardened runtime: no other program can slip its own code into Nuviko.
+  codesign --force --options runtime --sign "${OWN:--}" "$APP"
 fi
 codesign --verify --strict "$APP"
 if grep -rqaF "$HOME" "$APP"; then
