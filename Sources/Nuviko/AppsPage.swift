@@ -301,6 +301,7 @@ struct AppCard: View {
                 AppActions(app: app, hub: hub, compact: true).controlSize(.small).fixedSize()
             }
             if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure) }
+            ElsewhereLine(app: app, hub: hub)
         }
         .padding(10)
     }
@@ -326,6 +327,7 @@ struct AppCard: View {
             }
             .controlSize(.regular).frame(minHeight: 28)
             if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure) }
+            ElsewhereLine(app: app, hub: hub)
         }
         .padding(16)
     }

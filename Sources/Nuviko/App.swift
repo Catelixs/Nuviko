@@ -52,6 +52,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             hub.message = L("The recovery file is back in place. Welcome back.")
         } else if settings.restoredFromBackup {
             hub.message = L("Your settings were damaged and have been restored from a backup.")
+        } else if settings.startedFresh {
+            hub.message = L("Your settings were damaged and no copy could be read, so Nuviko starts with the standard settings. The damaged file is kept in Nuviko's folder.")
         }
         Updates.shared.start()
         // The page you chose; a developer page only while it can be seen.

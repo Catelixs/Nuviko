@@ -60,19 +60,41 @@ final class Links: ObservableObject {
                         features: (info["features"] ?? "").split(separator: ",").prefix(20).map { String($0.prefix(30)) },
                         theme: String((info["theme"] ?? "").prefix(40)), lastContact: Date())
         DispatchQueue.main.async { [self] in
-            let app = Hub.shared.apps.first { $0.bundleID == id }
-            // The same answer many times a second (an app in a loop, or someone else posting): nothing new to keep.
-            if let old = links[id], old.version == link.version, old.build == link.build, old.link == link.link, old.features == link.features,
-               old.theme == link.theme, link.lastContact.timeIntervalSince(old.lastContact) < 0.5 { return }
-            if links[id].map({ $0.version != link.version || $0.link != link.link }) ?? true {
-                Log.info(.integration, "Connected: link \(link.link), features \(link.features.joined(separator: ", "))", app: app?.id)
-            } else {
-                Log.debug(.integration, "Answered, theme \(link.theme)", app: app?.id)
+            // Any program can post this, also thousands of times a second: take in at most two answers a second per
+            // app (the newest one wins), so a flood costs nothing and does not push the real clues out of the log.
+            if let last = lastTaken[id], Date().timeIntervalSince(last) < 0.5, Date() >= last {
+                if pending.updateValue(link, forKey: id) == nil {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+                        if let newest = pending.removeValue(forKey: id) { take(newest, from: id) }
+                    }
+                }
+                return
             }
-            links[id] = link
-            save()
-            if let theme = waiting.removeValue(forKey: id), theme != link.theme, link.can("style") { send(theme, to: id) }
+            take(link, from: id)
         }
+    }
+
+    private var lastTaken: [String: Date] = [:]
+    private var pending: [String: Link] = [:]
+    private var lastLogged: [String: Date] = [:]
+
+    private func take(_ link: Link, from id: String) {
+        lastTaken[id] = Date()
+        let app = Hub.shared.apps.first { $0.bundleID == id }
+        if let old = links[id], old.version == link.version, old.build == link.build, old.link == link.link, old.features == link.features,
+           old.theme == link.theme, link.lastContact.timeIntervalSince(old.lastContact) < 0.5 { return }
+        if links[id].map({ $0.version != link.version || $0.link != link.link }) ?? true {
+            // A real app changes its version only now and then; more often is someone else posting.
+            if Date().timeIntervalSince(lastLogged[id] ?? .distantPast) > 30 {
+                lastLogged[id] = Date()
+                Log.info(.integration, "Connected: link \(link.link), features \(link.features.joined(separator: ", "))", app: app?.id)
+            }
+        } else {
+            Log.debug(.integration, "Answered, theme \(link.theme)", app: app?.id)
+        }
+        links[id] = link
+        save()
+        if let theme = waiting.removeValue(forKey: id), theme != link.theme, link.can("style") { send(theme, to: id) }
     }
 
     // MARK: - For the window

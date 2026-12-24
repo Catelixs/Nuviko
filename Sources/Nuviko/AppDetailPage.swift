@@ -22,6 +22,7 @@ struct AppDetailPage: View {
                         Text(AppState.line(state)).font(.system(size: 12)).foregroundColor(.secondary)
                         AppActions(app: app, hub: hub).controlSize(.large).padding(.top, 6)
                         if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure).padding(.top, 4) }
+                        ElsewhereLine(app: app, hub: hub).padding(.top, 4)
                     }
                     Spacer(minLength: 0)
                 }

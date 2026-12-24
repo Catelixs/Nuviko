@@ -365,6 +365,15 @@ final class AppSettings: ObservableObject {
     @Published private(set) var beforeSurprise: Preferences?
     /// The file could not be read, and the copy from the last good start was used.
     private(set) var restoredFromBackup = false
+    /// The file could not be read and there was no good copy either: the standard settings are used.
+    private(set) var startedFresh = false
+
+    /// Keeps a damaged file next to it as "<name> (damaged).json", so it is not lost at the next save.
+    static func keepBroken(_ file: URL) {
+        let copy = file.deletingLastPathComponent().appendingPathComponent(file.deletingPathExtension().lastPathComponent + " (damaged).json")
+        try? FileManager.default.removeItem(at: copy)
+        try? FileManager.default.copyItem(at: file, to: copy)
+    }
     private let file = AppInfo.support.appendingPathComponent("settings.json")
     private var backup: URL { AppInfo.support.appendingPathComponent("settings.backup.json") }
 
@@ -376,9 +385,12 @@ final class AppSettings: ObservableObject {
             try? data.write(to: AppInfo.support.appendingPathComponent("settings.backup.json"), options: .atomic)
         } else if FileManager.default.fileExists(atPath: file.path),
                   let read = try? decoder.decode(Preferences.self, from: Data(contentsOf: AppInfo.support.appendingPathComponent("settings.backup.json"))) {
+            Self.keepBroken(file)
             values = read
             restoredFromBackup = true
         } else {
+            // Damaged and no good copy: start fresh, but keep the damaged file and say so, never silently.
+            if FileManager.default.fileExists(atPath: file.path) { Self.keepBroken(file); startedFresh = true }
             values = Preferences()
         }
         Translations.use(values.language)
@@ -391,7 +403,12 @@ final class AppSettings: ObservableObject {
         pendingSave?.cancel()
         pendingSave = nil
         try? FileManager.default.createDirectory(at: AppInfo.support, withIntermediateDirectories: true)
-        try? JSONEncoder().encode(values).write(to: file, options: .atomic)
+        do {
+            try JSONEncoder().encode(values).write(to: file, options: .atomic)
+        } catch {
+            // For example a full disk: the settings stay as they are in the app, and the log says why they were not saved.
+            Log.warning(.app, "Settings could not be saved", detail: Log.describe(error))
+        }
     }
 
     func surprise() {

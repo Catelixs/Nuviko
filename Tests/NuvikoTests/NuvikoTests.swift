@@ -440,6 +440,43 @@ struct NuvikoTests {
         #expect(visits.perDay("curviko").map(\.visitors) == [1])
     }
 
+    /// The shared date reader reads GitHub's dates exactly like a new one did, also from several threads at once.
+    @Test func gitHubDatesReadTheSameWithOneReader() async {
+        let samples = ["2026-12-23T14:29:24Z", "2025-01-01T00:00:00Z", "not a date", ""]
+        for text in samples { #expect(GitHub.isoDate(text) == ISO8601DateFormatter().date(from: text)) }
+        await withTaskGroup(of: Bool.self) { group in
+            for _ in 0..<200 { group.addTask { GitHub.isoDate("2026-12-23T14:29:24Z") == Date(timeIntervalSince1970: 1_798_036_164) } }
+            for await same in group { #expect(same) }
+        }
+    }
+
+    /// A damaged file is kept next to it, so the next save does not write over it; a second time replaces the copy.
+    @Test func aDamagedFileIsKeptBeforeItIsWrittenOver() throws {
+        let file = work.appendingPathComponent("settings.json")
+        try Data("{broken".utf8).write(to: file)
+        AppSettings.keepBroken(file)
+        let copy = work.appendingPathComponent("settings (damaged).json")
+        #expect(try String(contentsOf: copy, encoding: .utf8) == "{broken")
+        try Data("{broken again".utf8).write(to: file)
+        AppSettings.keepBroken(file)
+        #expect(try String(contentsOf: copy, encoding: .utf8) == "{broken again")
+    }
+
+    /// A forgotten download counts; a project of the maker deeper in Documents, a hidden folder or an app inside an app do not.
+    @Test func copiesElsewhereAreOnlyForgottenDownloads() {
+        let home = "/Users/emma"
+        #expect(Hub.elsewhereFolder(of: "/Users/emma/Downloads/Curviko.app", home: home) == "Downloads")
+        #expect(Hub.elsewhereFolder(of: "/Users/emma/Downloads/Curviko 1.2/Curviko.app", home: home) == "Downloads")
+        #expect(Hub.elsewhereFolder(of: "/Users/emma/Desktop/Widiko.app", home: home) == "Desktop")
+        #expect(Hub.elsewhereFolder(of: "/Users/emma/Documents/Velieko.app", home: home) == "Documents")
+        #expect(Hub.elsewhereFolder(of: "/Users/emma/Documents/Apps/Curviko/Curviko.app", home: home) == nil)
+        #expect(Hub.elsewhereFolder(of: "/Users/emma/Downloads/.hidden/Curviko.app", home: home) == nil)
+        #expect(Hub.elsewhereFolder(of: "/Users/emma/Downloads/Nuviko.app/Contents/Curviko.app", home: home) == nil)
+        #expect(Hub.elsewhereFolder(of: "/Users/emma/Downloads/Curviko.dmg", home: home) == nil)
+        #expect(Hub.elsewhereFolder(of: "/Applications/Curviko.app", home: home) == nil)
+        #expect(Hub.elsewhereFolder(of: "/Users/emmaX/Downloads/Curviko.app", home: home) == nil)
+    }
+
     @Test func everyTextHasADutchTranslation() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/Nuviko")
         var texts = Set<String>()

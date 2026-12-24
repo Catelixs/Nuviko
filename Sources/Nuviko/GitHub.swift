@@ -3,6 +3,11 @@ import Foundation
 /// Asks GitHub about releases. Without an account GitHub allows 60 questions an hour; an answer that did not
 /// change since last time (304) does not count, so every answer is kept with its ETag.
 enum GitHub {
+    /// One reader for GitHub's dates, used again and again: making a new one for every date is about three times slower.
+    /// `ISO8601DateFormatter` may be used from several threads at once.
+    private static let isoDates = ISO8601DateFormatter()
+    static func isoDate(_ text: String) -> Date? { isoDates.date(from: text) }
+
     struct Release: Equatable, Codable {
         let version: String
         let download: URL
@@ -154,7 +159,7 @@ enum GitHub {
         let digest = (file["digest"] as? String).flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
         if needsDigest && digest == nil { return nil }
         return Release(version: tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV ")), download: url, digest: digest ?? "",
-                       date: (json["published_at"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) },
+                       date: (json["published_at"] as? String).flatMap { isoDate($0) },
                        notes: json["body"] as? String ?? "", page: (json["html_url"] as? String).flatMap(URL.init),
                        downloads: file["download_count"] as? Int ?? 0, size: file["size"] as? Int ?? 0, isPrerelease: json["prerelease"] as? Bool == true)
     }
@@ -174,7 +179,7 @@ enum GitHub {
         if let json = try await repo.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) {
             stats.stars = json["stargazers_count"] as? Int ?? 0
             stats.openIssues = json["open_issues_count"] as? Int ?? 0
-            stats.lastPush = (json["pushed_at"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
+            stats.lastPush = (json["pushed_at"] as? String).flatMap { isoDate($0) }
         }
         if let releases = try await all.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] }) {
             let published = releases.filter { $0["draft"] as? Bool != true }
@@ -185,7 +190,7 @@ enum GitHub {
             stats.downloads = published.reduce(0) { $0 + dmgs($1) }
             stats.versions = published.map { release in
                 VersionCount(version: (release["tag_name"] as? String ?? "?").trimmingCharacters(in: CharacterSet(charactersIn: "vV ")),
-                             date: (release["published_at"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }, downloads: dmgs(release))
+                             date: (release["published_at"] as? String).flatMap { isoDate($0) }, downloads: dmgs(release))
             }
         }
         if AppInfo.isDeveloper, GitHubToken.value != nil { stats.traffic = try? await traffic(repository) }
@@ -201,7 +206,7 @@ enum GitHub {
         guard let seen = object(try await views) else { return nil }
         var traffic = Traffic(views: seen["count"] as? Int ?? 0, visitors: seen["uniques"] as? Int ?? 0)
         traffic.daily = (seen["views"] as? [[String: Any]] ?? []).compactMap { day in
-            (day["timestamp"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }.map { Traffic.Day(date: $0, views: day["count"] as? Int ?? 0, visitors: day["uniques"] as? Int ?? 0) }
+            (day["timestamp"] as? String).flatMap { isoDate($0) }.map { Traffic.Day(date: $0, views: day["count"] as? Int ?? 0, visitors: day["uniques"] as? Int ?? 0) }
         }
         if let copied = object(try? await clones) { (traffic.clones, traffic.cloners) = (copied["count"] as? Int ?? 0, copied["uniques"] as? Int ?? 0) }
         if let data = try? await referrers, let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {

@@ -108,6 +108,8 @@ final class Hub: ObservableObject {
     /// With developer access: builds of the makers outside the Applications folder, such as in a project folder.
     /// Nuviko shows them, but never installs over them, updates or removes them.
     @Published private(set) var workingCopies: [String: URL] = [:]
+    /// Copies someone downloaded and left in Downloads, on the Desktop or in Documents. Nuviko cannot update those.
+    @Published var elsewhere: [String: ElsewhereCopy] = [:]
     @Published private(set) var releases: [String: GitHub.Release] = [:]
     /// Apps that have nothing on GitHub yet.
     @Published private(set) var unpublished: Set<String> = []
@@ -205,6 +207,7 @@ final class Hub: ObservableObject {
             guard let app = apps.first(where: { $0.id == id }) else { failures[id] = nil; continue }
             if found[id] != nil && !state(app).isUpdate { failures[id] = nil }
         }
+        lookElsewhere()
         for (id, url) in found {
             if let used = Self.lastOpened(url), used > (lastUsed[id] ?? .distantPast) { lastUsed[id] = used }
         }
@@ -395,7 +398,14 @@ final class Hub: ObservableObject {
     }
 
     private static var historyFile: URL { AppInfo.support.appendingPathComponent("history.json") }
-    private static func loadHistory() -> [HistoryEntry] { (try? JSONDecoder().decode([HistoryEntry].self, from: Data(contentsOf: historyFile))) ?? [] }
+    private static func loadHistory() -> [HistoryEntry] {
+        guard let data = try? Data(contentsOf: historyFile) else { return [] }
+        if let read = try? JSONDecoder().decode([HistoryEntry].self, from: data) { return read }
+        // Damaged: keep it, so the next update does not write over it.
+        AppSettings.keepBroken(historyFile)
+        Log.warning(.app, "The update history could not be read; the damaged file is kept")
+        return []
+    }
 
     func clearHistory() {
         history = []
