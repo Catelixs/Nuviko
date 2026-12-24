@@ -475,6 +475,82 @@ struct NuvikoTests {
         #expect(try String(contentsOf: copy, encoding: .utf8) == "{broken again")
     }
 
+    /// "Put it back" pressed 10 times at once: one swap, one line in the history, the app is the kept version, and the
+    /// version it had is kept in its place.
+    @MainActor @Test func puttingBackTenTimesAtOnceSwapsOnce() async throws {
+        func app(_ version: String, in folder: URL) throws -> URL {
+            let bundle = folder.appendingPathComponent("Curviko.app")
+            let contents = bundle.appendingPathComponent("Contents", isDirectory: true)
+            try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: contents.appendingPathComponent("MacOS/Curviko"))
+            let info: NSDictionary = ["CFBundleIdentifier": "io.github.catelixs.curviko", "CFBundleShortVersionString": version,
+                                      "CFBundleExecutable": "Curviko", "CFBundlePackageType": "APPL", "CFBundleName": "Curviko"]
+            info.write(to: contents.appendingPathComponent("Info.plist"), atomically: true)
+            try Installer.run("/usr/bin/codesign", ["--force", "--sign", "-", bundle.path])
+            return bundle
+        }
+        let applications = work.appendingPathComponent("Applications", isDirectory: true)
+        let current = try app("1.6.0", in: applications)
+        LSRegisterURL(current as CFURL, true)
+        try? FileManager.default.removeItem(at: Installer.previousVersions)
+        try FileManager.default.createDirectory(at: Installer.previousVersions, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: Installer.previousVersions) }
+        let old = try app("1.5.2", in: try scratch())
+        try Installer.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", old.path, Installer.previousVersions.appendingPathComponent("Curviko 1.5.2.zip").path])
+
+        let hub = Hub.shared
+        hub.scan()
+        let curviko = try #require(hub.apps.first { $0.id == "curviko" })
+        try #require(hub.installed["curviko"] != nil)
+        let lines = hub.history.count
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<10 { group.addTask { await hub.restorePrevious(curviko) } }
+        }
+        #expect(hub.history.count == lines + 1)
+        #expect(hub.history.first?.from == "1.6.0" && hub.history.first?.to == "1.5.2" && hub.history.first?.succeeded == true)
+        #expect(NSDictionary(contentsOf: current.appendingPathComponent("Contents/Info.plist"))?["CFBundleShortVersionString"] as? String == "1.5.2")
+        #expect(Installer.previous("Curviko")?.version == "1.6.0")
+        AppSettings.shared.change { $0.held["curviko"] = nil }
+    }
+
+    /// Switching to Nuviko 20 times quickly asks Spotlight at most twice: once now, once more at the end. Only reads.
+    @MainActor @Test func manyLooksElsewhereAskSpotlightOnlyOnce() async throws {
+        let applications = ProcessInfo.processInfo.environment["NUVIKO_APPLICATIONS"]
+        unsetenv("NUVIKO_APPLICATIONS")
+        defer { if let applications { setenv("NUVIKO_APPLICATIONS", applications, 1) } }
+        let hub = Hub.shared, before = Hub.searches
+        for _ in 0..<20 { hub.lookElsewhere() }
+        for _ in 0..<100 where Hub.searches < before + 2 { try await Task.sleep(nanoseconds: 50_000_000) }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(Hub.searches - before == 2)
+    }
+
+    /// Only a real, intact copy with the right bundle ID may be moved: not a link, not an app that only says it is Curviko,
+    /// not one that was changed after signing.
+    @Test func onlyAGenuineCopyIsMoved() throws {
+        func app(_ bundleID: String, in folder: URL) throws -> URL {
+            let bundle = folder.appendingPathComponent("Curviko.app")
+            let contents = bundle.appendingPathComponent("Contents", isDirectory: true)
+            try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: contents.appendingPathComponent("MacOS/Curviko"))
+            let info: NSDictionary = ["CFBundleIdentifier": bundleID, "CFBundleShortVersionString": "1.0", "CFBundleExecutable": "Curviko", "CFBundlePackageType": "APPL"]
+            info.write(to: contents.appendingPathComponent("Info.plist"), atomically: true)
+            try Installer.run("/usr/bin/codesign", ["--force", "--sign", "-", bundle.path])
+            return bundle
+        }
+        let id = "io.github.catelixs.curviko"
+        let genuine = try app(id, in: try scratch())
+        #expect(Hub.isGenuine(genuine, bundleID: id))
+        #expect(!Hub.isGenuine(try app("com.example.other", in: try scratch()), bundleID: id))
+        let link = try scratch().appendingPathComponent("Curviko.app")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: genuine)
+        #expect(!Hub.isGenuine(link, bundleID: id))
+        let changed = try app(id, in: try scratch())
+        try Data("echo hi".utf8).write(to: changed.appendingPathComponent("Contents/MacOS/Curviko"))
+        #expect(!Hub.isGenuine(changed, bundleID: id))
+        #expect(!Hub.isGenuine(try scratch().appendingPathComponent("Missing.app"), bundleID: id))
+    }
+
     /// A forgotten download counts; a project of the maker deeper in Documents, a hidden folder or an app inside an app do not.
     @Test func copiesElsewhereAreOnlyForgottenDownloads() {
         let home = "/Users/emma"

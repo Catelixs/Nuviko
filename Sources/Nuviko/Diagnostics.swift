@@ -134,7 +134,7 @@ enum Diagnostics {
         guard let text = output("/usr/bin/codesign", ["-dv", "--verbose=2", url.path], errors: true) else { return L("Not signed") }
         if text.contains("Signature=adhoc") { return L("Ad hoc") }
         let authority = text.split(separator: "\n").first { $0.hasPrefix("Authority=") }.map { String($0.dropFirst(10)) }
-        let team = text.split(separator: "\n").first { $0.hasPrefix("TeamIdentifier=") }.map { String($0.dropFirst(15)) }
+        let team = text.split(separator: "\n").first { $0.hasPrefix("TeamIdentifier=") }.map { String($0.dropFirst(15)) }.flatMap { $0 == "not set" ? nil : $0 }
         return [authority, team.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ").nonEmpty ?? L("Signed")
     }
 

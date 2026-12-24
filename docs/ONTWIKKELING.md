@@ -138,6 +138,13 @@ en de laatste commit. Er wordt niets veranderd.
 - `L("English")` geeft de tekst in de gekozen taal; de Engelse tekst is de sleutel in `Localization.swift`. Een test
   controleert of elke tekst een vertaling heeft, en of elke vertaling nog wordt gebruikt.
 
+## Handtekening
+
+- `build-app.sh` ondertekent met het certificaat "Catelixs Self-Signed" uit de sleutelhanger, als dat er is (hetzelfde voor
+  alle apps van de familie). macOS herkent elke versie dan als dezelfde app en onthoudt toestemmingen na een update. De
+  waarschuwing bij de eerste keer openen blijft: daarvoor is een Apple Developer-account nodig (`SIGN_IDENTITY`).
+- Zonder het certificaat (op een andere Mac) werkt alles nog, ad hoc ondertekend.
+
 ## Een nieuwe versie
 
 1. Verhoog `VERSION` en `BUILD` in `Scripts/build-app.sh`.

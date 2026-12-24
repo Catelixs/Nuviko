@@ -242,6 +242,7 @@ enum Translations {
         "Remove…": "Verwijder…",
         "Removing…": "Verwijderen…",
         "Report a problem": "Meld een probleem",
+        "This copy of %@ is not the real app or is damaged, so Nuviko leaves it alone. Install %@ from the library instead.": "Deze kopie van %@ is niet de echte app of is beschadigd, dus Nuviko laat hem staan. Installeer %@ liever vanuit de bibliotheek.",
         "Like the apps?": "Vind je de apps fijn?",
         "Everything stays free. This opens Ko-fi in your browser; Nuviko does not keep track of it.": "Alles blijft gratis. Dit opent Ko-fi in je browser; Nuviko houdt niets bij.",
         "Reset": "Standaard",

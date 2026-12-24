@@ -1,3 +1,4 @@
+import os
 import AppKit
 import CoreServices
 import SwiftUI
@@ -43,13 +44,32 @@ extension Hub {
         #if DEBUG
         if ProcessInfo.processInfo.environment["NUVIKO_APPLICATIONS"] != nil { return }
         #endif
+        // One search at a time: switching to Nuviko 20 times quickly asks Spotlight once, plus once more at the end.
+        let starts = Self.lookState.withLock { state -> Bool in
+            if state.busy { state.again = true; return false }
+            state.busy = true
+            return true
+        }
+        guard starts else { return }
         let apps = self.apps.map { (id: $0.id, bundleID: $0.bundleID) }
         let skip = Set((Array(installed.values) + Array(workingCopies.values)).map(\.path))
         Task.detached(priority: .utility) {
             let found = Self.spotlightCopies(apps: apps, skip: skip)
-            await MainActor.run { if found != self.elsewhere { self.elsewhere = found } }
+            await MainActor.run {
+                Self.searches += 1
+                if found != self.elsewhere { self.elsewhere = found }
+                let again = Self.lookState.withLock { state -> Bool in
+                    state.busy = false
+                    defer { state.again = false }
+                    return state.again
+                }
+                if again { self.lookElsewhere() }
+            }
         }
     }
+    private static let lookState = OSAllocatedUnfairLock(initialState: (busy: false, again: false))
+    /// How many Spotlight searches ran, for the tests.
+    @MainActor static var searches = 0
 
     nonisolated private static func spotlightCopies(apps: [(id: String, bundleID: String)], skip: Set<String>) -> [String: ElsewhereCopy] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -73,13 +93,23 @@ extension Hub {
         return found
     }
 
+    /// Spotlight can be behind, and anyone can give an app a family bundle ID: before moving or trashing, look at the
+    /// copy itself. A real folder (no link), the right bundle ID in its own Info.plist, and an intact signature.
+    nonisolated static func isGenuine(_ copy: URL, bundleID: String) -> Bool {
+        guard let values = try? copy.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
+              values.isSymbolicLink != true, values.isDirectory == true,
+              NSDictionary(contentsOf: copy.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String == bundleID
+        else { return false }
+        return (try? Installer.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", copy.path])) != nil
+    }
+
     func showElsewhere(_ app: CatalogApp) {
         guard let copy = elsewhere[app.id] else { return }
         NSWorkspace.shared.activateFileViewerSelecting([copy.url])
     }
 
     /// Puts a downloaded copy in Applications, so Nuviko can keep it up to date. Its settings stay where they are.
-    @MainActor func moveToApplications(_ app: CatalogApp) {
+    @MainActor func moveToApplications(_ app: CatalogApp) async {
         guard let copy = elsewhere[app.id], installed[app.id] == nil, activity[app.id] == nil else { return }
         if Installer.isRunning(app.bundleID) { message = L("Close %@ first, then try again.", app.name); return }
         let target = Installer.destination.appendingPathComponent("\(app.name).app")
@@ -87,13 +117,22 @@ extension Hub {
             message = L("There is already something called %@ in Applications.", "\(app.name).app")
             return
         }
+        // Gone from the list right away, so a second click does nothing while the copy is checked.
+        elsewhere[app.id] = nil
+        let genuine = await Task.detached(priority: .userInitiated) { Self.isGenuine(copy.url, bundleID: app.bundleID) }.value
+        guard genuine else {
+            message = L("This copy of %@ is not the real app or is damaged, so Nuviko leaves it alone. Install %@ from the library instead.", app.name, app.name)
+            Log.warning(.install, "Copy in \(copy.folder) is not genuine; not moved", app: app.id)
+            return
+        }
         do {
+            guard !FileManager.default.fileExists(atPath: target.path) else { throw CocoaError(.fileWriteFileExists) }
             try FileManager.default.moveItem(at: copy.url, to: target)
             LSRegisterURL(target as CFURL, true)
-            elsewhere[app.id] = nil
             message = L("%@ is now in Applications. Nuviko keeps it up to date from now on.", app.name)
             Log.info(.install, "Moved from \(copy.folder) to Applications", app: app.id)
         } catch {
+            elsewhere[app.id] = copy
             message = L("%@ could not be moved. Drag it to Applications yourself.", app.name)
             Log.warning(.install, "Could not move from \(copy.folder) to Applications", app: app.id, detail: Log.describe(error))
             NSWorkspace.shared.activateFileViewerSelecting([copy.url])
@@ -105,12 +144,21 @@ extension Hub {
     @MainActor func trashElsewhere(_ app: CatalogApp) async {
         guard let copy = elsewhere[app.id], installed[app.id] != nil else { return }
         if Installer.isRunning(app.bundleID, at: copy.url) { message = L("Close %@ first, then try again.", app.name); return }
+        // Gone from the list right away, so a second click does nothing; back when it did not work.
+        elsewhere[app.id] = nil
+        // Only what really is a copy of the app; it goes to the Trash, so it can come back out.
+        guard NSDictionary(contentsOf: copy.url.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String == app.bundleID,
+              (try? copy.url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true else {
+            Log.warning(.install, "Copy in \(copy.folder) changed; not trashed", app: app.id)
+            scan()
+            return
+        }
         do {
             _ = try await NSWorkspace.shared.recycle([copy.url])
-            elsewhere[app.id] = nil
             message = L("The extra %@ is in the Trash.", app.name)
             Log.info(.install, "Extra copy in \(copy.folder) moved to the Trash", app: app.id)
         } catch {
+            elsewhere[app.id] = copy
             message = L("%@ could not be moved to the Trash.", app.name)
             Log.warning(.install, "Could not trash the extra copy", app: app.id, detail: Log.describe(error))
         }
@@ -131,7 +179,7 @@ struct ElsewhereLine: View {
                 Spacer(minLength: 4)
                 Button(L("Show")) { hub.showElsewhere(app) }.buttonStyle(.link).controlSize(.small)
                 if hub.installed[app.id] == nil {
-                    Button(L("Put in Applications")) { hub.moveToApplications(app) }.controlSize(.small)
+                    Button(L("Put in Applications")) { Task { await hub.moveToApplications(app) } }.controlSize(.small)
                 } else {
                     Button(L("Move to Trash")) { Task { await hub.trashElsewhere(app) } }.controlSize(.small)
                 }
