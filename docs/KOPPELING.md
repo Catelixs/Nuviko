@@ -16,6 +16,23 @@ Velieko dat al doen voor de klok.
   wat een app noemt, dus oude en nieuwe versies werken samen.
 - Een app die dicht is, krijgt een stijl zodra hij `here` zegt (`Links.waiting`).
 
+## Berichten tussen apps
+
+Een app mag eigen berichten hebben, met zijn eigen naam ervoor. Hij noemt de functie in `features`
+(`NuvikoLink.start(features: ["wallpaper"], …)`), zodat een andere app de knop alleen laat zien als die versie het kan.
+
+| Bericht | Van → naar | `object` | `userInfo` | Functie |
+|---|---|---|---|---|
+| `io.github.catelixs.velieko.next` | Dockiko → Velieko | – | – | `wallpaper` |
+| `io.github.catelixs.velieko.previous` | Dockiko → Velieko | – | – | `wallpaper` |
+| `io.github.catelixs.velieko.pause` | Dockiko → Velieko | – | – | `wallpaper` |
+| `io.github.catelixs.velieko.colours` | Velieko → iedereen | – | `colours`: tot 5 hexkleuren met komma's (`#1A2B3C,#…`) | `wallpaper` |
+
+- `next`, `previous` en `pause` zijn alleen opdrachten, zonder waarden: Velieko reageert hooguit één keer per seconde.
+- Velieko stuurt `colours` als de achtergrond verandert (ook bij een video, met de kleuren van het beeld), nooit vaker dan
+  één keer per seconde. Een app die de kleuren gebruikt, neemt alleen geldige hexkleuren aan en negeert de rest.
+- Een app die wil weten wie er is, mag zelf `io.github.catelixs.nuviko.hello` sturen en luisteren naar `here`.
+
 ## Veiligheid
 
 Elk programma op de Mac kan zo'n melding sturen. Daarom:
@@ -43,7 +60,8 @@ Ikooniko; gebruikers krijgen het met de volgende release van elke app.
 ## Een nieuwe functie toevoegen
 
 1. Kies een naam voor de functie (zoals `wallpaper`) en een bericht (`io.github.catelixs.nuviko.wallpaper`).
-2. Zet de naam in `features` in `Shared/NuvikoLink.swift`, met een handler zoals bij `style`. Verhoog `version` alleen als
-   een bestaand bericht anders gaat werken.
+2. Een functie van één app: geef de naam mee via `NuvikoLink.start(features: […])` en luister zelf naar het eigen bericht.
+   Een functie voor alle apps: zet hem in `Shared/NuvikoLink.swift`, met een handler zoals bij `style`. Verhoog `version`
+   alleen als een bestaand bericht anders gaat werken.
 3. Kopieer het bestand naar elke app die het kan, en voeg in `Links.swift` de kant van Nuviko toe.
 4. Test met de Integraties-pagina in Nuviko (Developer Mode).
