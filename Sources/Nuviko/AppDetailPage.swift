@@ -70,7 +70,7 @@ struct AppDetailPage: View {
         if state != .comingSoon {
             Divider()
             Button(L("On GitHub")) { NSWorkspace.shared.open(app.page) }.buttonStyle(.link)
-            Button(L("Report a problem")) { NSWorkspace.shared.open(app.issuesPage) }.buttonStyle(.link)
+            Button(L("Report a problem")) { NSWorkspace.shared.open(app.newIssuePage) }.buttonStyle(.link)
         }
         if hub.installed[app.id] != nil { Button(L("Show in Finder")) { hub.showInFinder(app) }.buttonStyle(.link) }
     }

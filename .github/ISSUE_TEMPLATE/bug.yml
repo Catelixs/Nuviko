@@ -1,0 +1,64 @@
+name: "🐞 Something doesn't work"
+description: "Nuviko does something wrong, crashes or an install or update fails. Nederlands mag ook."
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for letting us know! A few short questions help us find it quickly.
+        *Je mag ook in het Nederlands schrijven.*
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: "I clicked Update all, Curviko closed and did not come back…"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Nuviko version
+      description: In Nuviko under Settings → About.
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Apple menu → About This Mac.
+      placeholder: "macOS 26.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: mac
+    attributes:
+      label: Mac
+      options:
+        - Apple Silicon (M1 or newer)
+        - Intel
+        - I don't know
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: Is it about one app?
+      options:
+        - Nuviko itself
+        - Velieko
+        - Curviko
+        - Widiko
+        - Another app
+    validations:
+      required: false
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshot or anything else
+      description: |
+        Drag a screenshot here if you have one. With Developer Mode on, "Export diagnostics…" makes a report you can add.
+        Please leave out private things such as your name or passwords.
+    validations:
+      required: false

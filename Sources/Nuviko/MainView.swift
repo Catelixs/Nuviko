@@ -194,7 +194,7 @@ struct SettingsPage: View {
                     Row(L("Needs")) { Text(L("macOS 13 or newer, Apple Silicon or Intel")).foregroundColor(.secondary) }
                     Row(L("Licence")) { Text("GPL-3.0").foregroundColor(.secondary) }
                     Row(L("Source code")) { Button(L("On GitHub")) { NSWorkspace.shared.open(URL(string: "https://github.com/\(AppInfo.repository)")!) } }
-                    Row(L("Questions or problems")) { Button(L("Report a problem")) { NSWorkspace.shared.open(URL(string: "https://github.com/\(AppInfo.repository)/issues")!) } }
+                    Row(L("Questions or problems")) { Button(L("Report a problem")) { NSWorkspace.shared.open(URL(string: "https://github.com/\(AppInfo.repository)/issues/new/choose")!) } }
                     Row(L("Like the apps?")) { CoffeeButton(dutch: Translations.language == "nl") }
                     Note(L("Everything stays free. This opens Ko-fi in your browser; Nuviko does not keep track of it."))
                     if !access.isUnlocked && !showsAccess {

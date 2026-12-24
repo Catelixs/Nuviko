@@ -29,6 +29,8 @@ struct CatalogApp: Codable, Identifiable, Equatable {
     var diskImage: String { "\(name).dmg" }
     var page: URL { URL(string: "https://github.com/\(repository)")! }
     var issuesPage: URL { URL(string: "https://github.com/\(repository)/issues")! }
+    /// "Report a problem": the choice between the forms (a problem or an idea), or an empty report without forms.
+    var newIssuePage: URL { URL(string: "https://github.com/\(repository)/issues/new/choose")! }
     var releasesPage: URL { URL(string: "https://github.com/\(repository)/releases")! }
     /// Where the app keeps its settings, in the same way in every app of the family.
     var support: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/\(name)", isDirectory: true) }

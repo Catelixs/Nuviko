@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "❓ How do I install or open Nuviko?"
+    url: https://github.com/Catelixs/Nuviko#install
+    about: "The steps, and why macOS warns the first time."
+  - name: "📚 The other apps (Velieko, Curviko, Widiko)"
+    url: https://github.com/Catelixs/Nuviko#the-family
+    about: "Something about one of the other apps? Report it on that app's own page."

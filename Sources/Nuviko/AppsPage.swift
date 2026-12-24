@@ -452,7 +452,7 @@ struct AppActions: View {
         Menu {
             Button(L("Show in Finder")) { hub.showInFinder(app) }
             Button(L("On GitHub")) { NSWorkspace.shared.open(app.page) }
-            Button(L("Report a problem")) { NSWorkspace.shared.open(app.issuesPage) }
+            Button(L("Report a problem")) { NSWorkspace.shared.open(app.newIssuePage) }
             Divider()
             Button(L("Remove…")) { asksRemove = true }
         } label: { Image(systemName: "ellipsis") }
