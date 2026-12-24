@@ -117,6 +117,8 @@ struct Amount: View {
     let range: ClosedRange<Double>
     var percent = false
     var reset: (() -> Void)?
+    /// A short line under the slider, for when the name alone does not say what it does.
+    var hint: String?
 
     var body: some View {
         let factor = percent ? 100.0 : 1.0
@@ -136,7 +138,8 @@ struct Amount: View {
             }
             Slider(value: Binding(get: { min(max(value, range.lowerBound), range.upperBound) },
                                   set: { value = percent ? ($0 * 100).rounded() / 100 : min(small ? ($0 * 10).rounded() / 10 : $0.rounded(), range.upperBound) }), in: range)
-                .labelsHidden().controlSize(.small).accessibilityLabel(title)
+                .labelsHidden().controlSize(.small).accessibilityLabel(title).accessibilityHint(hint ?? "")
+            if let hint { Note(hint).font(.system(size: 11)) }
         }
     }
 }

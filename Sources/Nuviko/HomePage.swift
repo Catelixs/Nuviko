@@ -19,7 +19,8 @@ struct HomePage: View {
                 UpdateSummary(hub: hub).tourSpot(.summary)
                 yourApps
                 discover
-                actions
+                // Checking and updating mean nothing before the first app; the style and the library are in the sidebar.
+                if !hub.installed.isEmpty { actions }
             }
             .padding(.horizontal, 24).padding(.vertical, 6).frame(maxWidth: 1100).frame(maxWidth: .infinity)
         }
@@ -52,7 +53,6 @@ struct HomePage: View {
                 Panel {
                     Text(L("No apps of the family on this Mac yet")).font(.system(size: 14, weight: .semibold))
                     Note(L("Look in the library and install one with a single click."))
-                    Button(L("Open the App Library")) { Navigation.shared.tab = .library }
                 }
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 12)], alignment: .leading, spacing: 12) {

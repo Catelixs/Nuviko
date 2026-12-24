@@ -151,7 +151,12 @@ struct UpdateSummary: View {
             }
             Spacer()
             if hub.isChecking { ProgressView().controlSize(.small) }
-            Button(L("Check now")) { Task { await hub.check() } }.disabled(hub.isChecking || !online.isOnline)
+            if empty && online.isOnline && !hub.isChecking {
+                // Nothing to check yet: the first step is choosing an app.
+                Button(L("Open the App Library")) { Navigation.shared.tab = .library }.buttonStyle(.borderedProminent)
+            } else {
+                Button(L("Check now")) { Task { await hub.check() } }.disabled(hub.isChecking || !online.isOnline)
+            }
             let allowed = hub.allowedUpdates
             if !allowed.isEmpty {
                 Button(allowed.count == 1 ? L("Update") : L("Update all (%d)", allowed.count)) { Task { await hub.updateAll() } }

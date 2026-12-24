@@ -27,6 +27,8 @@ struct LookPage: View {
     @Local private var naming = false
     @Local private var name = ""
     @Local private var styleProblem: String?
+    /// The look before "Back to the standard look", to undo it while you are on this page.
+    @Local private var beforeStandard: (theme: UITheme, appearance: UIAppearance, look: UILook)?
 
     private func bind<T>(_ path: WritableKeyPath<UILook, T>) -> Binding<T> {
         Binding(get: { settings.values.uiLook[keyPath: path] }, set: { new in settings.change { $0.uiLook[keyPath: path] = new } })
@@ -155,16 +157,46 @@ struct LookPage: View {
             if look.background == .colour { HStack(spacing: 4) { colours(bind(\.colour)) } }
         }
         Panel {
-            Amount(title: L("Corners"), value: bind(\.corners), range: UILook.cornerRange)
-            Amount(title: L("Panels"), value: bind(\.panels), range: 0...1, percent: true)
-            Amount(title: L("Pictures"), value: bind(\.pictures), range: UILook.pictureRange)
+            Amount(title: L("Round corners"), value: bind(\.corners), range: UILook.cornerRange,
+                   hint: L("0 is square. The standard is 14."))
+            Amount(title: L("Solid panels"), value: bind(\.panels), range: 0...1, percent: true,
+                   hint: L("Lower lets the background shine through. 50 % is as the theme meant it."))
+            Amount(title: L("Card size"), value: bind(\.pictures), range: UILook.pictureRange,
+                   hint: L("How wide the app cards in the library are at least. The standard is 138."))
         }
         Panel {
-            MenuRow(L("Letters"), bind(\.letters), UILook.Letters.allCases.map { ($0, $0.title) })
-            MenuRow(L("Effect"), bind(\.effect), UILook.Effect.allCases.map { ($0, $0.title) })
+            MenuRow(L("Font"), bind(\.letters), UILook.Letters.allCases.map { ($0, $0.title) })
+            MenuRow(L("Moving effect"), bind(\.effect), UILook.Effect.allCases.map { ($0, $0.title) })
+            Note(L("Snow, stars, rain or mist that moves over the background."))
             SwitchRow(L("Names below the pictures"), bind(\.showsNames))
         }
         styles
+        standard
+    }
+
+    /// One way back for everything on this page: theme, light or dark, and all your own changes. It can be undone.
+    @ViewBuilder private var standard: some View {
+        let v = settings.values
+        let isStandard = v.uiTheme == .standard && v.uiAppearance == .system && v.uiLook == UILook()
+        HStack(spacing: 8) {
+            // Undo only while nothing changed since; after a new change it would throw that away.
+            if let old = beforeStandard, isStandard {
+                Text(L("Back to the standard look.")).font(.system(size: 12)).foregroundColor(.secondary)
+                Button(L("Undo")) {
+                    settings.change { $0.uiTheme = old.theme; $0.uiAppearance = old.appearance; $0.uiLook = old.look }
+                    beforeStandard = nil
+                }
+                .controlSize(.small)
+            } else {
+                Button(L("Back to the standard look")) {
+                    beforeStandard = (v.uiTheme, v.uiAppearance, v.uiLook)
+                    settings.change { $0.uiTheme = .standard; $0.uiAppearance = .system; $0.uiLook = UILook() }
+                }
+                .controlSize(.small).disabled(isStandard)
+                .help(L("Theme, light or dark, and everything under Make it your own. You can undo it."))
+            }
+            Spacer()
+        }
     }
 
     // MARK: Your styles
