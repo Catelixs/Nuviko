@@ -64,7 +64,10 @@ struct MainView: View {
             } else if let release = updates.available {
                 Button(L("A new Nuviko is ready: version %@", release.version)) { navigation.tab = .updates }.buttonStyle(.link).font(.system(size: 12))
             } else {
-                Text(L("Free and open source. No account, no tracking.")).font(.system(size: 12)).foregroundColor(.secondary)
+                HStack(spacing: 6) {
+                    Text(L("Free and open source. No account, no tracking.")).foregroundColor(.secondary)
+                    CoffeeNote(dutch: Translations.language == "nl")
+                }.font(.system(size: 12))
             }
             Spacer()
         }
@@ -192,6 +195,8 @@ struct SettingsPage: View {
                     Row(L("Licence")) { Text("GPL-3.0").foregroundColor(.secondary) }
                     Row(L("Source code")) { Button(L("On GitHub")) { NSWorkspace.shared.open(URL(string: "https://github.com/\(AppInfo.repository)")!) } }
                     Row(L("Questions or problems")) { Button(L("Report a problem")) { NSWorkspace.shared.open(URL(string: "https://github.com/\(AppInfo.repository)/issues")!) } }
+                    Row(L("Like the apps?")) { CoffeeButton(dutch: Translations.language == "nl") }
+                    Note(L("Everything stays free. This opens Ko-fi in your browser; Nuviko does not keep track of it."))
                     if !access.isUnlocked && !showsAccess {
                         // Quietly here, for the makers and the people they choose.
                         Button(L("Developer access…")) { showsAccess = true }.buttonStyle(.link).font(.system(size: 11)).frame(maxWidth: .infinity, alignment: .trailing)

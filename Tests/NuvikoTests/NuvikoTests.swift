@@ -441,6 +441,19 @@ struct NuvikoTests {
     }
 
     /// The shared date reader reads GitHub's dates exactly like a new one did, also from several threads at once.
+    /// The copies Nuviko compiles are exactly the ones in Shared/, the source for every app.
+    @Test func theSharedFilesAreTheSameAsInShared() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let shared = root.appendingPathComponent("Shared")
+        for name in try FileManager.default.contentsOfDirectory(atPath: shared.path) where name.hasSuffix(".swift") {
+            // Nuviko only compiles the ones it uses itself (not NuvikoLink, the side of the other apps).
+            let copy = root.appendingPathComponent("Sources/Nuviko/\(name)")
+            guard FileManager.default.fileExists(atPath: copy.path) else { continue }
+            #expect(try Data(contentsOf: copy) == Data(contentsOf: shared.appendingPathComponent(name)), "\(name) differs from Shared/")
+        }
+        #expect(NuvikoCoffee.page.absoluteString == "https://ko-fi.com/catelixs")
+    }
+
     @Test func gitHubDatesReadTheSameWithOneReader() async {
         let samples = ["2026-12-23T14:29:24Z", "2025-01-01T00:00:00Z", "not a date", ""]
         for text in samples { #expect(GitHub.isoDate(text) == ISO8601DateFormatter().date(from: text)) }

@@ -242,6 +242,8 @@ enum Translations {
         "Remove…": "Verwijder…",
         "Removing…": "Verwijderen…",
         "Report a problem": "Meld een probleem",
+        "Like the apps?": "Vind je de apps fijn?",
+        "Everything stays free. This opens Ko-fi in your browser; Nuviko does not keep track of it.": "Alles blijft gratis. Dit opent Ko-fi in je browser; Nuviko houdt niets bij.",
         "Reset": "Standaard",
         "Rounded": "Afgerond",
         "Same as theme": "Zoals het thema",

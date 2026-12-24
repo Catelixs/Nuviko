@@ -62,6 +62,10 @@ Scripts/make-dmg.sh    # makes dist/Nuviko.dmg
 swift test
 ```
 
+## Support
+
+Nuviko and the apps are free and stay free. If you like them, you can [buy us a coffee on Ko-fi](https://ko-fi.com/catelixs).
+
 ## Licence
 
 GPL-3.0. Not affiliated with Apple or GitHub.
