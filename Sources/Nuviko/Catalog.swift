@@ -37,8 +37,12 @@ struct CatalogApp: Codable, Identifiable, Equatable {
 
     /// Only apps of the family, so a changed list on GitHub can never install something else.
     var isTrusted: Bool {
-        repository.lowercased().hasPrefix("catelixs/") && bundleID.hasPrefix("io.github.catelixs.") && !bundleID.hasPrefix(AppInfo.bundleID)
-            && !name.isEmpty && !name.contains("/") && !name.hasPrefix(".") && repository.split(separator: "/").count == 2
+        let parts = repository.split(separator: "/", omittingEmptySubsequences: false), id = bundleID.lowercased()
+        // Plain names only: no "..", no "?" or "#" that would change the address on GitHub. Bundle IDs count in any letters, as macOS does.
+        func isPlain(_ text: Substring) -> Bool { !text.isEmpty && text != "." && text != ".." && text.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) } }
+        return parts.count == 2 && parts[0].lowercased() == "catelixs" && isPlain(parts[1])
+            && id.hasPrefix("io.github.catelixs.") && isPlain(Substring(id.dropFirst("io.github.catelixs.".count))) && !id.hasPrefix(AppInfo.bundleID.lowercased())
+            && !name.isEmpty && !name.contains("/") && !name.hasPrefix(".")
     }
 
     var runsOnThisMac: Bool {
@@ -162,7 +166,9 @@ enum Catalog {
                 changed.iconURL = app.iconURL ?? changed.iconURL
                 changed.isHidden = app.isHidden
                 apps[index] = changed
-            } else if !apps.contains(where: { $0.bundleID == app.bundleID }) {
+            } else if !apps.contains(where: { $0.bundleID.lowercased() == app.bundleID.lowercased() || $0.name.lowercased() == app.name.lowercased() }),
+                      app.name.lowercased() != AppInfo.displayName.lowercased() {
+                // A new app never takes the bundle ID or the name of another: the name is also its settings folder.
                 apps.append(app)
             }
         }

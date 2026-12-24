@@ -458,6 +458,7 @@ struct LinkFacts: View {
         case .closed: return .blue
         case .noLink: return .orange
         case .notInstalled: return .secondary.opacity(0.4)
+        case .outside(let isOpen): return isOpen ? .teal : .secondary
         }
     }
 }

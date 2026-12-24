@@ -55,10 +55,13 @@ final class Links: ObservableObject {
     @objc private func answered(_ note: Notification) {
         // Only apps of the family, and only what fits.
         guard let id = note.object as? String, Hub.shared.apps.contains(where: { $0.bundleID == id }), let info = note.userInfo as? [String: String] else { return }
-        let link = Link(version: String((info["version"] ?? "?").prefix(20)), build: String((info["build"] ?? "?").prefix(20)),
-                        link: String((info["link"] ?? "?").prefix(8)),
-                        features: (info["features"] ?? "").split(separator: ",").prefix(20).map { String($0.prefix(30)) },
-                        theme: String((info["theme"] ?? "").prefix(40)), lastContact: Date())
+        // Shown on the Integrations page: no line breaks or invisible characters that turn text around.
+        func plain(_ text: String?, _ length: Int) -> String {
+            String(String((text ?? "?").unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) && $0.properties.generalCategory != .format }).prefix(length))
+        }
+        let link = Link(version: plain(info["version"], 20), build: plain(info["build"], 20), link: plain(info["link"], 8),
+                        features: (info["features"] ?? "").split(separator: ",").prefix(20).map { plain(String($0), 30) },
+                        theme: plain(info["theme"] ?? "", 40), lastContact: Date())
         DispatchQueue.main.async { [self] in
             // Any program can post this, also thousands of times a second: take in at most two answers a second per
             // app (the newest one wins), so a flood costs nothing and does not push the real clues out of the log.
@@ -101,6 +104,8 @@ final class Links: ObservableObject {
 
     enum Status: Equatable {
         case notInstalled, noLink, closed, connected
+        /// On this Mac, but not in Applications (a download left in Downloads, or a maker's build): Nuviko does not look after it.
+        case outside(isOpen: Bool)
 
         var title: String {
             switch self {
@@ -108,12 +113,18 @@ final class Links: ObservableObject {
             case .noLink: return L("No connection yet")
             case .closed: return L("Closed")
             case .connected: return L("Connected")
+            case .outside(let isOpen): return isOpen ? L("Open, but not in Applications") : L("In another folder, not in Applications")
             }
         }
     }
 
     func status(_ app: CatalogApp) -> Status {
-        guard Hub.shared.installed[app.id] != nil else { return .notInstalled }
+        guard Hub.shared.installed[app.id] != nil else {
+            // An app that just answered, or a copy Nuviko knows of, is not "not installed": it is somewhere else.
+            let isOpen = Installer.isRunning(app.bundleID)
+            let known = isOpen || Hub.shared.workingCopies[app.id] != nil || Hub.shared.elsewhere[app.id] != nil
+            return known ? .outside(isOpen: isOpen) : .notInstalled
+        }
         guard links[app.bundleID] != nil else { return .noLink }
         return Installer.isRunning(app.bundleID) ? .connected : .closed
     }

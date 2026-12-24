@@ -25,6 +25,33 @@ struct NuvikoTests {
                    minimumSystem: "13.0", symbol: "star", colours: ["#000000"])
     }
 
+    /// /break: a changed list on GitHub may not sneak in a second door to an existing app, or to Nuviko itself, by writing
+    /// the same bundle ID in other letters, taking the name of another app (removing it "with settings" would empty that
+    /// app's folder), or a repository that is no repository.
+    @Test func theListCannotDisguiseAnExistingApp() {
+        let sneaky = [
+            entry("curviko2", repository: "catelixs/Other", bundleID: "io.github.catelixs.CURVIKO", name: "Cursors"),
+            entry("me", repository: "catelixs/Other", bundleID: "io.github.catelixs.Nuviko", name: "Me"),
+            entry("twin", repository: "catelixs/Other", bundleID: "io.github.catelixs.twin", name: "curviko"),
+            entry("hub", repository: "catelixs/Other", bundleID: "io.github.catelixs.hub", name: "Nuviko"),
+            entry("up", repository: "catelixs/..", bundleID: "io.github.catelixs.up", name: "Up"),
+            entry("odd", repository: "catelixs/a?b", bundleID: "io.github.catelixs.odd", name: "Odd"),
+            entry("empty", repository: "catelixs/Empty", bundleID: "io.github.catelixs.", name: "Empty"),
+        ]
+        for app in sneaky { #expect(!Catalog.merge([app]).contains { $0.id == app.id }, "\(app.id) came in") }
+        #expect(Catalog.merge([entry("new", repository: "catelixs/New", bundleID: "io.github.catelixs.new", name: "New")]).contains { $0.id == "new" })
+    }
+
+    /// /break: numbers at and past every edge in a shared style file stay in range, and nothing becomes NaN.
+    @Test func styleFileEdgesStayInRange() {
+        for value in ["1e400", "-1e400", "1e308", "-0", "0", "\"NaN\"", "null", "999999999999999999999"] {
+            let text = #"{"format":"nuviko-style","version":1,"style":{"name":"x","uiLook":{"corners":VALUE,"panels":VALUE,"pictures":VALUE}}}"#.replacingOccurrences(of: "VALUE", with: value)
+            guard let style = SavedStyle.read(Data(text.utf8)) else { continue }
+            let look = style.uiLook
+            #expect(UILook.cornerRange.contains(look.corners) && (0...1).contains(look.panels) && UILook.pictureRange.contains(look.pictures), "\(value)")
+        }
+    }
+
     @Test func builtInAppsAreTrusted() {
         #expect(Catalog.builtIn.count == 5)
         #expect(Catalog.builtIn.allSatisfy { $0.isTrusted })
@@ -200,6 +227,46 @@ struct NuvikoTests {
         // The kept one is a zip, never an app that macOS could open by mistake.
         #expect(Installer.previous("Backiko")?.file.pathExtension == "zip")
         #expect(throws: Installer.Problem.self) { try Installer.restorePrevious(name: "Nothingiko", bundleID: "io.github.catelixs.nothingiko", at: first) }
+    }
+
+    /// /break: the same checks as a download also hold for a kept version and for the disk image itself. A link that looks
+    /// like the app is never put in Applications, and the kept version of "Curviko" is never the one of "Curviko Pro".
+    @Test func linksAndLookAlikesAreNeverPutInPlace() throws {
+        let id = "io.github.catelixs.linkiko"
+        // A real, signed app somewhere else, and a link to it called Linkiko.app.
+        let elsewhere = try scratch()
+        let stage = try scratch()
+        try Installer.run("/usr/bin/hdiutil", ["attach", try diskImage(bundleID: id, version: "1.0", name: "Linkiko").path, "-nobrowse", "-readonly", "-quiet", "-mountpoint", stage.appendingPathComponent("disk").path])
+        try Installer.run("/usr/bin/ditto", [stage.appendingPathComponent("disk/Linkiko.app").path, elsewhere.appendingPathComponent("Linkiko.app").path])
+        try Installer.run("/usr/bin/hdiutil", ["detach", stage.appendingPathComponent("disk").path, "-force", "-quiet"])
+        let linked = try scratch()
+        try FileManager.default.createSymbolicLink(at: linked.appendingPathComponent("Linkiko.app"), withDestinationURL: elsewhere.appendingPathComponent("Linkiko.app"))
+
+        // On a disk image.
+        let image = work.appendingPathComponent("\(UUID().uuidString).dmg")
+        try Installer.run("/usr/bin/hdiutil", ["create", "-volname", "Linkiko", "-srcfolder", linked.path, "-fs", "HFS+", "-format", "UDZO", "-quiet", image.path])
+        #expect(throws: Installer.Problem.self) { try Installer.place(image: image, name: "Linkiko", bundleID: id, version: "1.0", replacing: nil, work: try scratch()) }
+
+        // As the kept version.
+        let current = try Installer.place(image: diskImage(bundleID: id, version: "2.0", name: "Linkiko"), name: "Linkiko", bundleID: id, version: "2.0", replacing: nil, work: scratch())
+        try FileManager.default.createDirectory(at: Installer.previousVersions, withIntermediateDirectories: true)
+        let zip = Installer.previousVersions.appendingPathComponent("Linkiko 1.0.zip")
+        try? FileManager.default.removeItem(at: zip)
+        // zip -y keeps the link as a link (ditto would pack the app it points to).
+        let packer = Process()
+        packer.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        packer.currentDirectoryURL = linked
+        packer.arguments = ["-q", "-y", zip.path, "Linkiko.app"]
+        try packer.run(); packer.waitUntilExit()
+        #expect(throws: Installer.Problem.self) { try Installer.restorePrevious(name: "Linkiko", bundleID: id, at: current) }
+        let values = try current.resourceValues(forKeys: [.isSymbolicLinkKey])
+        #expect(values.isSymbolicLink != true)
+        try? FileManager.default.removeItem(at: zip)
+
+        // A kept version of another app whose name starts the same.
+        try Data().write(to: Installer.previousVersions.appendingPathComponent("Linkiko Pro 3.0.zip"))
+        defer { try? FileManager.default.removeItem(at: Installer.previousVersions.appendingPathComponent("Linkiko Pro 3.0.zip")) }
+        #expect(Installer.previous("Linkiko") == nil)
     }
 
     @Test func refusesAVersionThatCannotBeChecked() async {

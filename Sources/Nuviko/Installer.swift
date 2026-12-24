@@ -90,8 +90,15 @@ enum Installer {
     /// The kept version of an app, if there is one.
     static func previous(_ name: String) -> (file: URL, version: String)? {
         let files = (try? FileManager.default.contentsOfDirectory(at: previousVersions, includingPropertiesForKeys: nil)) ?? []
-        guard let file = files.first(where: { $0.pathExtension == "zip" && $0.lastPathComponent.hasPrefix(name + " ") }) else { return nil }
-        return (file, String(file.deletingPathExtension().lastPathComponent.dropFirst(name.count + 1)))
+        // "<name> <version>.zip", and the version never has a space: "Curviko Pro 3.0.zip" is not a version of Curviko.
+        func version(_ file: URL) -> String? {
+            let base = file.deletingPathExtension().lastPathComponent
+            guard file.pathExtension == "zip", base.hasPrefix(name + " ") else { return nil }
+            let rest = String(base.dropFirst(name.count + 1))
+            return rest.isEmpty || rest.contains(" ") ? nil : rest
+        }
+        guard let file = files.first(where: { version($0) != nil }), let found = version(file) else { return nil }
+        return (file, found)
     }
 
     /// Never in the way of an update: when this does not work, the update still goes on.

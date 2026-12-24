@@ -323,7 +323,8 @@ struct AppCard: View {
             HStack(spacing: 8) {
                 Text(stateLine(state)).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1)
                 Spacer(minLength: 4)
-                AppActions(app: app, hub: hub, compact: true)
+                // The buttons keep their words; the line next to them gets shorter instead.
+                AppActions(app: app, hub: hub, compact: true).fixedSize()
             }
             .controlSize(.regular).frame(minHeight: 28)
             if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure) }
@@ -430,7 +431,8 @@ struct AppActions: View {
             if !compact { notesButton(release) }
             Button(L("Install")) { Task { await hub.install(app) } }.buttonStyle(.borderedProminent).disabled(!online.isOnline)
         case .update(_, let release):
-            notesButton(release)
+            // On a card three buttons do not fit: what is new is on the app's page and on the updates page.
+            if !compact { notesButton(release) }
             Button(L("Open")) { hub.open(app) }
             Button(L("Update")) { Task { await hub.install(app) } }.buttonStyle(.borderedProminent).disabled(!online.isOnline)
         case .upToDate, .installed:

@@ -334,6 +334,8 @@ enum Translations {
         "No warnings or errors logged.": "Geen waarschuwingen of fouten gelogd.",
         "None. The app asks macOS when it needs something.": "Geen. De app vraagt macOS om toestemming als hij iets nodig heeft.",
         "Not installed": "Niet geïnstalleerd",
+        "Open, but not in Applications": "Open, maar niet in Programma's",
+        "In another folder, not in Applications": "In een andere map, niet in Programma's",
         "Not opened yet": "Nog niet geopend",
         "Not signed": "Niet ondertekend",
         "Nothing here at the moment.": "Hier staat nu niets.",

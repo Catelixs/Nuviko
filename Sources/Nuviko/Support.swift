@@ -23,11 +23,20 @@ enum AppInfo {
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     /// Only the unit tests; a demo with NUVIKO_HOME still talks to the apps.
     static var isUnitTest: Bool { ProcessInfo.processInfo.processName.contains("xctest") || NSClassFromString("XCTestCase") != nil }
-    static var isTest: Bool { ProcessInfo.processInfo.environment["NUVIKO_HOME"] != nil || ProcessInfo.processInfo.processName.contains("xctest") || NSClassFromString("XCTestCase") != nil }
+    static var isTest: Bool { testHome != nil || ProcessInfo.processInfo.processName.contains("xctest") || NSClassFromString("XCTestCase") != nil }
 
-    /// Tests set NUVIKO_HOME, so they never touch the real apps or settings.
+    /// Tests set NUVIKO_HOME, so they never touch the real apps or settings. Only in a debug build: the version people
+    /// download never takes its data folder from another program.
+    static var testHome: String? {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["NUVIKO_HOME"]
+        #else
+        return nil
+        #endif
+    }
+
     static let support: URL = {
-        if let test = ProcessInfo.processInfo.environment["NUVIKO_HOME"] { return URL(fileURLWithPath: test, isDirectory: true) }
+        if let test = testHome { return URL(fileURLWithPath: test, isDirectory: true) }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/\(displayName)", isDirectory: true)
     }()
 }
