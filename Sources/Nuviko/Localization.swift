@@ -135,6 +135,7 @@ enum Translations {
         "Cut": "Knip",
         "Dark": "Donker",
         "Downloading…": "Downloaden…",
+        "Downloading… %d%%": "Downloaden… %d%%",
         "Downloads": "Downloads",
         "Desktop": "Bureaublad",
         "Documents": "Documenten",

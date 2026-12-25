@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             return
         }
         SafeStart.begin()
+        InstallerDisk.ejectLeftOver()
         makeMainMenu()
         showStatusItem(settings.values.showsMenuIcon)
         // Only what the menus and the menu bar show: a slider that moves must not rebuild them at every step.

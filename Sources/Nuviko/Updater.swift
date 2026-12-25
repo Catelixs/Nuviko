@@ -39,10 +39,11 @@ enum Updater {
 
     /// Puts the new version in place of this one. The current app stays as it is
     /// until the new one has been checked completely.
-    static func install(_ release: Release) async throws {
+    static func install(_ release: Release, progress: @escaping (Double) -> Void = { _ in }) async throws {
         Log.info(.update, "Updating Nuviko to \(release.version)")
         do {
-            _ = try await Installer.install(name: AppInfo.name, bundleID: AppInfo.bundleID, release: release, replacing: Bundle.main.bundleURL)
+            _ = try await Installer.install(name: AppInfo.name, bundleID: AppInfo.bundleID, release: release, replacing: Bundle.main.bundleURL,
+                                            progress: progress)
         } catch {
             Log.error(.update, "Nuviko could not update itself", error: error)
             throw error
@@ -65,6 +66,8 @@ final class Updates: ObservableObject {
     enum State: Equatable { case unknown, checking, latest, failed, available(Updater.Release), installing }
 
     @Published private(set) var state = State.unknown
+    /// How far the download of a new Nuviko is (0...1); nil while it is not downloading.
+    @Published private(set) var part: Double?
     private var timer: Timer?
 
     var available: Updater.Release? { if case let .available(release) = state { return release } else { return nil } }
@@ -102,10 +105,11 @@ final class Updates: ObservableObject {
         guard state != .installing else { return }
         guard Updater.canInstall else { NSWorkspace.shared.open(AppInfo.releasesPage); return }
         state = .installing
+        part = 0
         Task.detached(priority: .userInitiated) { [weak self] in
             var worked = true
-            // Updater.install writes what went wrong in the log.
-            do { try await Updater.install(release) } catch { worked = false }
+            // Updater.install writes what went wrong in the log. The progress already arrives on the main thread.
+            do { try await Updater.install(release) { value in self?.part = value < 1 ? value : nil } } catch { worked = false }
             await self?.installed(release, worked)
         }
     }
@@ -134,6 +138,7 @@ final class Updates: ObservableObject {
     }
 
     @MainActor private func installed(_ release: Updater.Release, _ worked: Bool) {
+        part = nil
         guard worked else {
             state = .available(release)
             Hub.shared.message = L("The update did not work; you can download it yourself.")
@@ -159,7 +164,7 @@ struct UpdateSettings: View {
                 case .latest: Label(L("You have the latest version"), systemImage: "checkmark.circle.fill")
                 case .failed: Text(L("Could not check. Are you online?"))
                 case .available(let release): Text(L("Version %@ is available", release.version))
-                case .installing: UpdateBar(part: nil, width: 80); Text(L("Installing…"))
+                case .installing: UpdateBar(part: updates.part, width: 80); Text(updates.part != nil ? L("Downloading… %d%%", Int((updates.part ?? 0) * 100)) : L("Installing…"))
                 }
                 Text("\(AppInfo.version) Beta")
             }
@@ -193,7 +198,12 @@ struct NuvikoUpdateRow: View {
                 Text(line).font(.system(size: 12)).foregroundColor(.secondary)
             }
             Spacer()
-            if updates.state == .checking || updates.state == .installing { ProgressView().controlSize(.small) }
+            if updates.state == .installing {
+                // The same bar as the other apps: how far the download is, then busy while it is put in place.
+                UpdateBar(part: updates.part)
+                Text(updates.part != nil ? L("Downloading… %d%%", Int((updates.part ?? 0) * 100)) : L("Installing…"))
+                    .font(.system(size: 12)).foregroundColor(.secondary).monospacedDigit()
+            } else if updates.state == .checking { ProgressView().controlSize(.small) }
             if let release = updates.available {
                 Button(Updater.canInstall ? L("Update") : L("Go to download")) { updates.install(release) }
                     .buttonStyle(.borderedProminent).disabled(!online.isOnline)

@@ -146,6 +146,7 @@ private struct LaunchTile: View {
     }
 
     private var used: String {
+        if case .downloading(let part) = hub.activity[app.id] { return L("Downloading… %d%%", Int(part * 100)) }
         if hub.activity[app.id] != nil { return L("Busy…") }
         if hub.state(app).isUpdate { return L("Update ready") }
         guard let date = hub.lastUsed[app.id] else { return L("Not opened yet") }

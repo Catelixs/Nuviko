@@ -678,4 +678,22 @@ struct NuvikoTests {
         // Fewer than before (own downloads taken off later) never gives a negative number.
         #expect(back.count("a", stats([("1.2", 2), ("1.1", 0), ("1.0", 0)])) == 0)
     }
+
+    @Test func onlyTheLeftOverNuvikoDiskIsEjected() throws {
+        func disk(id: String = "io.github.catelixs.nuviko", link: String? = "/Applications", extra: String? = nil) throws -> URL {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("disk-\(UUID().uuidString)")
+            let contents = root.appendingPathComponent("Nuviko.app/Contents")
+            try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            try (["CFBundleIdentifier": id, "CFBundleExecutable": "Nuviko"] as NSDictionary).write(to: contents.appendingPathComponent("Info.plist"))
+            if let link { try FileManager.default.createSymbolicLink(atPath: root.appendingPathComponent("Applications").path, withDestinationPath: link) }
+            if let extra { try Data("x".utf8).write(to: root.appendingPathComponent(extra)) }
+            return root
+        }
+        #expect(InstallerDisk.isLeftOver(try disk()))
+        // Another app, no link to Applications, or more on the disk than Nuviko: never ejected.
+        #expect(!InstallerDisk.isLeftOver(try disk(id: "io.github.catelixs.velieko")))
+        #expect(!InstallerDisk.isLeftOver(try disk(link: nil)))
+        #expect(!InstallerDisk.isLeftOver(try disk(link: "/tmp")))
+        #expect(!InstallerDisk.isLeftOver(try disk(extra: "My photos.zip")))
+    }
 }
