@@ -147,7 +147,6 @@ struct SettingsPage: View {
             VStack(spacing: 18) {
                 SettingsGroup(L("General")) {
                     MenuRow(L("Language"), Binding(get: { settings.values.language }, set: { new in settings.change { $0.language = new } }), [("system", L("Like my Mac")), ("en", "English"), ("nl", "Nederlands")])
-                    MenuRow(L("Appearance"), Binding(get: { settings.values.uiAppearance }, set: { new in settings.change { $0.uiAppearance = new } }), UIAppearance.allCases.map { ($0, $0.title) })
                     SwitchRow(L("Open at login"), Binding(get: { opensAtLogin }, set: { on in
                         LoginItem.set(on)
                         opensAtLogin = LoginItem.isOn
@@ -157,7 +156,7 @@ struct SettingsPage: View {
                     MenuRow(L("Menu bar"), Binding(get: { !settings.values.showsMenuIcon ? "off" : settings.values.menuShowsCount ? "count" : "icon" }, set: { new in
                         settings.change { $0.showsMenuIcon = new != "off"; if new != "off" { $0.menuShowsCount = new == "count" } }
                     }), [("count", L("Icon with the number of updates")), ("icon", L("Only the icon")), ("off", L("No icon"))])
-                    Note(L("Without the icon Nuviko quits when you close the window. More about the look of the window under App style."))
+                    Note(L("Without the icon Nuviko quits when you close the window. Light or dark and the rest of the look are under App style."))
                 }
                 SettingsGroup(L("Downloads and updates")) {
                     Row(L("New apps go to")) { Text((Installer.destination.path as NSString).abbreviatingWithTildeInPath).foregroundColor(.secondary) }

@@ -279,7 +279,6 @@ enum Translations {
         "App": "App",
         "App Inspector": "App-inspector",
         "App Library": "App-bibliotheek",
-        "Appearance": "Weergave",
         "Application": "Applicatie",
         "Architecture": "Architectuur",
         "Architectures": "Architecturen",
@@ -596,7 +595,7 @@ enum Translations {
         "This is not a style of Nuviko.": "Dit is geen stijl van Nuviko.",
         "Use": "Gebruiken",
         "Usual order": "Gewone volgorde",
-        "Without the icon Nuviko quits when you close the window. More about the look of the window under App style.": "Zonder icoon stopt Nuviko als je het venster sluit. Meer over het uiterlijk van het venster bij App-stijl.",
+        "Without the icon Nuviko quits when you close the window. Light or dark and the rest of the look are under App style.": "Zonder icoon stopt Nuviko als je het venster sluit. Licht of donker en de rest van het uiterlijk staan bij App-stijl.",
         "You have the most styles there can be. Remove one first.": "Je hebt het maximale aantal stijlen. Verwijder er eerst een.",
         "Your styles": "Jouw stijlen",
     ]

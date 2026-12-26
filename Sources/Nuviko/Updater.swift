@@ -187,6 +187,7 @@ struct UpdateSettings: View {
 /// Nuviko itself on the updates page, like the other apps.
 struct NuvikoUpdateRow: View {
     @ObservedObject private var updates = Updates.shared
+    @ObservedObject private var hub = Hub.shared
     @ObservedObject private var online = NuvikoOnline.shared
     @Environment(\.style) private var style
 
@@ -204,10 +205,12 @@ struct NuvikoUpdateRow: View {
                 Text(updates.part != nil ? L("Downloading… %d%%", Int((updates.part ?? 0) * 100)) : L("Installing…"))
                     .font(.system(size: 12)).foregroundColor(.secondary).monospacedDigit()
             } else if updates.state == .checking { ProgressView().controlSize(.small) }
+            // "Check now" above this list also asks for Nuviko itself, so this row only gets its own button when that one
+            // is not there (no apps yet: the summary then offers the App Library instead).
             if let release = updates.available {
                 Button(Updater.canInstall ? L("Update") : L("Go to download")) { updates.install(release) }
                     .buttonStyle(.borderedProminent).disabled(!online.isOnline)
-            } else {
+            } else if hub.installed.isEmpty {
                 Button(L("Check now")) { updates.check() }
                     .disabled(updates.state == .checking || updates.state == .installing || !online.isOnline)
             }
