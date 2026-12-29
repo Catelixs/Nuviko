@@ -195,7 +195,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         button.image = NSImage(systemSymbolName: count > 0 ? "square.stack.3d.up.fill" : "square.stack.3d.up", accessibilityDescription: AppInfo.displayName)
         button.imagePosition = .imageLeading
         button.title = count > 0 ? " \(count)" : ""
-        button.toolTip = count > 0 ? L("Updates: %d", count) : AppInfo.displayName
+        // No tooltip: it can stay on the screen when another app covers the whole screen, as Curviko does. Only a name for VoiceOver.
+        button.setAccessibilityLabel(count > 0 ? "\(AppInfo.displayName), " + L("Updates: %d", count) : AppInfo.displayName)
     }
 
     /// Built again every time it opens, so it is always up to date.
