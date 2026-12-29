@@ -178,6 +178,26 @@ struct NuvikoTests {
         #expect(Found.find(String(repeating: "a ", count: 100_000), apps: Catalog.builtIn).count < 100)
     }
 
+    /// Arrows stay inside the list, Return goes there, Escape closes; other keys are for typing.
+    @MainActor @Test func searchListensToTheKeys() {
+        let search = Search()
+        #expect(!search.handle(125))
+        search.open()
+        search.query = "a"
+        #expect(search.isOpen && search.results.count > 2 && !search.handle(0))
+        for _ in 0..<500 { _ = search.handle(125) }
+        #expect(search.chosen == search.results.count - 1)
+        for _ in 0..<500 { _ = search.handle(126) }
+        #expect(search.chosen == 0)
+        search.query = "xyzzy"
+        #expect(search.handle(36) && search.isOpen)
+        search.query = "taal"
+        #expect(search.handle(36) && !search.isOpen && search.lit != nil && Navigation.shared.tab == .settings)
+        search.open()
+        #expect(search.query.isEmpty && search.handle(53) && !search.isOpen)
+        #expect(Diagnostics.bytes(0).hasPrefix("0"))
+    }
+
     @Test func tellsAboutAnUpdateOnce() {
         #expect(Updates.isUpdate(from: "0.4.0", to: "0.5.0", knowsNuviko: true))
         #expect(Updates.isUpdate(from: "", to: "0.5.0", knowsNuviko: true))

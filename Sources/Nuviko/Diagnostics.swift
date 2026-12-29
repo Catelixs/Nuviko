@@ -80,7 +80,13 @@ enum Diagnostics {
 
     private static var started: Date? { NSRunningApplication.current.launchDate ?? AppInfo.started }
 
-    static func bytes(_ count: Int64) -> String { ByteCountFormatter.string(fromByteCount: count, countStyle: .file) }
+    static func bytes(_ count: Int64) -> String {
+        let format = ByteCountFormatter()
+        format.countStyle = .file
+        // "0 KB" instead of "Zero KB", which is only English.
+        format.allowsNonnumericFormatting = false
+        return format.string(fromByteCount: count)
+    }
 
     // MARK: - An installed app
 
