@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/Catelixs/Nuviko/releases/latest"><img src="docs/images/readme/hero-nl.webp" width="100%" alt="Nuviko: al onze Mac-apps op één plek. De App-bibliotheek met Velieko, Curviko, Widiko, Ikooniko en Dockiko"></a>
+<a href="https://github.com/Catelixs/Nuviko/releases/latest"><img src="docs/images/readme/hero-nl.svg" width="100%" alt="Nuviko: al onze Mac-apps op één plek. De App-bibliotheek met Velieko, Curviko, Widiko, Ikooniko en Dockiko"></a>
 
 # Nuviko
 
@@ -32,19 +32,19 @@ Nieuwe apps verschijnen vanzelf in Nuviko.
 
 ## Wat Nuviko voor je doet
 
-<img src="docs/images/readme/updates-nl.webp" width="100%" alt="Alles bijgewerkt met één klik: de pagina Updates met twee updates klaar">
+<img src="docs/images/readme/updates-nl.svg" width="100%" alt="Alles bijgewerkt met één klik: de pagina Updates met twee updates klaar">
 
 **Werk alles bij** doet ze in één keer, en je ziet hoe ver elke update is. Nuviko kijkt één keer per dag, en kan apps die niet open zijn ook zelf bijwerken.
 
 <br>
 
-<img src="docs/images/readme/style-nl.webp" width="100%" alt="Eén stijl voor al je apps: de pagina App-stijl met negen thema's">
+<img src="docs/images/readme/style-nl.svg" width="100%" alt="Eén stijl voor al je apps: de pagina App-stijl met negen thema's">
 
 Kies een thema, kleuren, hoeken, letters en zelfs de voortgangsbalk. **Met één klik krijgen je andere apps dezelfde stijl.** Toch niet mooi? Terug naar de standaard, met ongedaan maken.
 
 <br>
 
-<img src="docs/images/readme/back-nl.webp" width="100%" alt="Toch liever de oude? Zet de vorige versie terug vanuit de geschiedenis">
+<img src="docs/images/readme/back-nl.svg" width="100%" alt="Toch liever de oude? Zet de vorige versie terug vanuit de geschiedenis">
 
 Bij elke update blijft de versie die je had bewaard. Met één klik staat hij terug, en je instellingen blijven.
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/Catelixs/Nuviko/releases/latest"><img src="docs/images/readme/hero-en.webp" width="100%" alt="Nuviko: all our Mac apps, one place. The App Library with Velieko, Curviko, Widiko, Ikooniko and Dockiko"></a>
+<a href="https://github.com/Catelixs/Nuviko/releases/latest"><img src="docs/images/readme/hero-en.svg" width="100%" alt="Nuviko: all our Mac apps, one place. The App Library with Velieko, Curviko, Widiko, Ikooniko and Dockiko"></a>
 
 # Nuviko
 
@@ -32,19 +32,19 @@ New apps show up in Nuviko by themselves.
 
 ## What Nuviko does for you
 
-<img src="docs/images/readme/updates-en.webp" width="100%" alt="Everything updated with one click: the Updates page with two updates ready">
+<img src="docs/images/readme/updates-en.svg" width="100%" alt="Everything updated with one click: the Updates page with two updates ready">
 
 **Update all** does them in one go, and you see how far each one is. Nuviko looks once a day, and can also do it by itself for apps that are not open.
 
 <br>
 
-<img src="docs/images/readme/style-en.webp" width="100%" alt="One style for every app: the App style page with nine themes">
+<img src="docs/images/readme/style-en.svg" width="100%" alt="One style for every app: the App style page with nine themes">
 
 Choose a theme, colours, corners, letters and even the progress bar. **One click gives the style to your other apps too.** Don't like it? Back to the standard, with undo.
 
 <br>
 
-<img src="docs/images/readme/back-en.webp" width="100%" alt="Changed your mind? Put the previous version back from the history">
+<img src="docs/images/readme/back-en.svg" width="100%" alt="Changed your mind? Put the previous version back from the history">
 
 Every update keeps the version you had. One click puts it back, and your settings stay.
 
