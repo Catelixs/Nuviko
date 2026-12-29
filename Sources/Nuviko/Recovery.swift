@@ -81,33 +81,50 @@ enum Recovery {
     /// Files wait here until Nuviko starts again, so nothing that runs now writes over them.
     static var staging: URL { AppInfo.support.appendingPathComponent("Restore") }
 
-    /// Puts it back: the key and the token at once, the files at the next start.
+    /// Puts it back: the key and the token at once, the files at the next start. Everything or nothing: when a step does
+    /// not work (a full disk), the key that is here stays and no half restore waits for the next start.
     static func restore(_ contents: Contents) throws {
         let files = FileManager.default
-        if let key = contents.devKey, Data(base64Encoded: key).flatMap({ try? Curve25519.Signing.PrivateKey(rawRepresentation: $0) }) != nil {
-            let current = (try? String(contentsOf: DevAccess.keyFile, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let current, current != key {
-                // Never lose a key: the one that was here stays next to it.
-                let old = DevAccess.keyFile.deletingLastPathComponent().appendingPathComponent("Nuviko dev key (before \(Self.stamp))")
-                try? files.moveItem(at: DevAccess.keyFile, to: old)
+        // Complete first, next to the place where the next start looks.
+        let part = AppInfo.support.appendingPathComponent("Restore.part")
+        try? files.removeItem(at: part)
+        do {
+            try files.createDirectory(at: part, withIntermediateDirectories: true)
+            for (name, data) in contents.files where Self.files.contains(name) {
+                try data.write(to: part.appendingPathComponent(name), options: .atomic)
             }
-            if current != key {
-                try files.createDirectory(at: DevAccess.keyFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try Data(key.utf8).write(to: DevAccess.keyFile, options: .atomic)
-                try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: DevAccess.keyFile.path)
-            }
+            if files.fileExists(atPath: staging.path) { try files.removeItem(at: staging) }
+            try files.moveItem(at: part, to: staging)
+            if let key = contents.devKey { try restoreKey(key) }
+        } catch {
+            try? files.removeItem(at: part)
+            try? files.removeItem(at: staging)
+            throw error
         }
-        if let token = contents.token, !token.isEmpty { GitHubToken.save(token) }
-        try? files.removeItem(at: staging)
-        try files.createDirectory(at: staging, withIntermediateDirectories: true)
-        for (name, data) in contents.files where Self.files.contains(name) {
-            try data.write(to: staging.appendingPathComponent(name), options: .atomic)
-        }
+        if let token = contents.token, !token.isEmpty, !GitHubToken.save(token) { Log.warning(.app, "The token of the recovery file could not be kept") }
         Log.info(.app, "Recovery file restored: \(contents.files.count) files\(contents.devKey == nil ? "" : ", developer key")\(contents.token == nil ? "" : ", token")")
+    }
+
+    /// Never loses a key: the one that was here is copied next to it first, and without that copy nothing changes.
+    private static func restoreKey(_ key: String) throws {
+        guard Data(base64Encoded: key).flatMap({ try? Curve25519.Signing.PrivateKey(rawRepresentation: $0) }) != nil else { return }
+        let files = FileManager.default, place = DevAccess.keyFile, folder = place.deletingLastPathComponent()
+        if files.fileExists(atPath: place.path) {
+            if (try? String(contentsOf: place, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) == key { return }
+            let name = "Nuviko dev key (before \(stamp))"
+            var old = folder.appendingPathComponent(name), number = 2
+            while files.fileExists(atPath: old.path) { old = folder.appendingPathComponent("\(name) \(number)"); number += 1 }
+            try files.copyItem(at: place, to: old)
+        }
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(key.utf8).write(to: place, options: .atomic)
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: place.path)
     }
 
     /// Set at the start when a recovery file was just put back.
     private(set) static var justRestored = false
+    /// Set at the start when a part of a recovery file could not be put back; it is still there for the next start.
+    private(set) static var isIncomplete = false
 
     /// At the start, before anything reads its file: a restored recovery file, and once the data of the old Nuviko.
     static func prepare() {
@@ -127,19 +144,26 @@ enum Recovery {
         files.createFile(atPath: AppInfo.support.appendingPathComponent(".adopted").path, contents: nil)
     }
 
-    /// At the start, before anything reads its file.
+    /// At the start, before anything reads its file. What does not work now stays waiting for the next start.
     static func applyStaged() {
         let files = FileManager.default
+        (justRestored, isIncomplete) = (false, false)
         guard let names = try? files.contentsOfDirectory(atPath: staging.path), !names.isEmpty else { return }
-        justRestored = true
         for name in names where Self.files.contains(name) {
-            let target = AppInfo.support.appendingPathComponent(name)
-            _ = try? files.replaceItemAt(target, withItemAt: staging.appendingPathComponent(name))
-            if !files.fileExists(atPath: target.path) { try? files.moveItem(at: staging.appendingPathComponent(name), to: target) }
+            let target = AppInfo.support.appendingPathComponent(name), new = staging.appendingPathComponent(name)
+            do {
+                if files.fileExists(atPath: target.path) { _ = try files.replaceItemAt(target, withItemAt: new) } else { try files.moveItem(at: new, to: target) }
+                // The old backup would otherwise win over the restored settings if they cannot be read.
+                if name == "settings.json" { try? files.removeItem(at: AppInfo.support.appendingPathComponent("settings.backup.json")) }
+            } catch {
+                isIncomplete = true
+                Log.error(.app, "Could not put \(name) of the recovery file in place", error: error)
+            }
         }
-        // The old backup would otherwise win over the restored settings if they cannot be read.
-        try? files.removeItem(at: AppInfo.support.appendingPathComponent("settings.backup.json"))
-        try? files.removeItem(at: staging)
+        if !isIncomplete {
+            justRestored = true
+            try? files.removeItem(at: staging)
+        }
     }
 
     private static var stamp: String {

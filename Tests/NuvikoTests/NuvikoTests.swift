@@ -229,6 +229,32 @@ struct NuvikoTests {
         #expect(throws: Installer.Problem.self) { try Installer.restorePrevious(name: "Nothingiko", bundleID: "io.github.catelixs.nothingiko", at: first) }
     }
 
+    /// B-3: when the version of now cannot be kept, or the swap does not work, the app and the kept version stay as they are.
+    @Test func theKeptVersionIsNeverLost() throws {
+        let id = "io.github.catelixs.keepiko", files = FileManager.default
+        try? files.removeItem(at: Installer.previousVersions)
+        defer { try? files.removeItem(at: Installer.previousVersions) }
+        let app = try Installer.place(image: diskImage(bundleID: id, version: "1.0", name: "Keepiko"), name: "Keepiko", bundleID: id, version: "1.0", replacing: nil, work: scratch())
+        _ = try Installer.place(image: diskImage(bundleID: id, version: "2.0", name: "Keepiko"), name: "Keepiko", bundleID: id, version: "2.0", replacing: app, work: scratch())
+        func check(_ why: Comment) throws {
+            #expect(Installer.version(of: app) == "2.0", why)
+            #expect(try files.contentsOfDirectory(atPath: Installer.previousVersions.path) == ["Keepiko 1.0.zip"], why)
+        }
+        try check("start")
+
+        try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: Installer.previousVersions.path)
+        #expect(throws: Installer.Problem.self) { try Installer.restorePrevious(name: "Keepiko", bundleID: id, at: app) }
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: Installer.previousVersions.path)
+        try check("the version of now could not be kept")
+
+        try files.setAttributes([.immutable: true], ofItemAtPath: app.path)
+        defer { try? files.setAttributes([.immutable: false], ofItemAtPath: app.path) }
+        #expect(throws: Installer.Problem.self) { try Installer.restorePrevious(name: "Keepiko", bundleID: id, at: app) }
+        try check("the swap did not work")
+        #expect(throws: Installer.Problem.self) { try Installer.place(image: diskImage(bundleID: id, version: "3.0", name: "Keepiko"), name: "Keepiko", bundleID: id, version: "3.0", replacing: app, work: scratch()) }
+        try check("the update did not work")
+    }
+
     /// /break: the same checks as a download also hold for a kept version and for the disk image itself. A link that looks
     /// like the app is never put in Applications, and the kept version of "Curviko" is never the one of "Curviko Pro".
     @Test func linksAndLookAlikesAreNeverPutInPlace() throws {
@@ -372,6 +398,65 @@ struct NuvikoTests {
         #expect(!files.fileExists(atPath: Recovery.staging.path))
         #expect(Recovery.justRestored)
         try? files.removeItem(at: AppInfo.support.appendingPathComponent("downloads.json"))
+    }
+
+    /// B-1: a file that cannot be put in place is not thrown away and not called restored; the next start does it.
+    @Test func whatCannotBeRestoredWaitsForTheNextStart() throws {
+        let files = FileManager.default, target = AppInfo.support.appendingPathComponent("history.json"), backup = AppInfo.support.appendingPathComponent("settings.backup.json")
+        try files.createDirectory(at: Recovery.staging, withIntermediateDirectories: true)
+        try Data("new".utf8).write(to: Recovery.staging.appendingPathComponent("history.json"))
+        try Data("old".utf8).write(to: target)
+        try Data("backup".utf8).write(to: backup)
+        defer { for file in [target, backup, Recovery.staging] { try? files.removeItem(at: file) } }
+        try files.setAttributes([.immutable: true], ofItemAtPath: target.path)
+        Recovery.applyStaged()
+        try files.setAttributes([.immutable: false], ofItemAtPath: target.path)
+        #expect(!Recovery.justRestored && Recovery.isIncomplete)
+        #expect(try String(contentsOf: target, encoding: .utf8) == "old")
+        #expect(try String(contentsOf: Recovery.staging.appendingPathComponent("history.json"), encoding: .utf8) == "new")
+        #expect(files.fileExists(atPath: backup.path))
+        Recovery.applyStaged()
+        #expect(Recovery.justRestored && !Recovery.isIncomplete)
+        #expect(try String(contentsOf: target, encoding: .utf8) == "new")
+        #expect(!files.fileExists(atPath: Recovery.staging.path))
+    }
+
+    /// B-2: a restore that stops halfway leaves the key alone and nothing for the next start; one that works keeps every old key.
+    @Test func aHalfRestoreChangesNothingAndNoKeyIsLost() throws {
+        let files = FileManager.default, keys = try scratch(), place = keys.appendingPathComponent("key")
+        // Never the real key of the maker.
+        setenv("NUVIKO_KEY", place.path, 1)
+        defer { unsetenv("NUVIKO_KEY"); try? files.removeItem(at: Recovery.staging) }
+        try #require(DevAccess.keyFile.path == place.path)
+        func key() -> String { Curve25519.Signing.PrivateKey().rawRepresentation.base64EncodedString() }
+        func now() throws -> String { try String(contentsOf: place, encoding: .utf8) }
+        func others() throws -> [String] { try files.contentsOfDirectory(atPath: keys.path).filter { $0 != "key" }.map { try String(contentsOf: keys.appendingPathComponent($0), encoding: .utf8) } }
+        let first = key()
+        try Data(first.utf8).write(to: place)
+        var contents = Recovery.Contents()
+        contents.files = ["downloads.json": Data("[1]".utf8)]
+        contents.devKey = key()
+
+        try files.createDirectory(at: AppInfo.support, withIntermediateDirectories: true)
+        try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: AppInfo.support.path)
+        #expect(throws: (any Error).self) { try Recovery.restore(contents) }
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: AppInfo.support.path)
+        #expect(try now() == first && others().isEmpty)
+
+        // The old key cannot be copied: it stays, and the files do not wait for the next start either.
+        try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: keys.path)
+        #expect(throws: (any Error).self) { try Recovery.restore(contents) }
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: keys.path)
+        #expect(try now() == first && others().isEmpty && !files.fileExists(atPath: Recovery.staging.path))
+
+        // Two restores in the same minute: both old keys are still there.
+        let second = contents.devKey!
+        try Recovery.restore(contents)
+        #expect(try now() == second && others() == [first])
+        contents.devKey = key()
+        try Recovery.restore(contents)
+        #expect(try now() == contents.devKey && Set(others()) == [first, second])
+        #expect(files.fileExists(atPath: Recovery.staging.appendingPathComponent("downloads.json").path))
     }
 
     // MARK: Your own arrangement and styles

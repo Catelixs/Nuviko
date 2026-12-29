@@ -51,6 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             hub.message = L("Nuviko stopped unexpectedly a few times, so it started without checking for updates by itself. Everything else works; the next time it starts normally.")
         } else if Recovery.justRestored {
             hub.message = L("The recovery file is back in place. Welcome back.")
+        } else if Recovery.isIncomplete {
+            hub.message = L("Not everything from the recovery file could be put back. Is your disk full? Nuviko tries again the next time it starts.")
         } else if settings.restoredFromBackup {
             hub.message = L("Your settings were damaged and have been restored from a backup.")
         } else if settings.startedFresh {
