@@ -1,39 +1,63 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="128" alt="Nuviko icon">
+<a href="https://github.com/Catelixs/Nuviko/releases/latest"><img src="docs/images/readme/hero-en.webp" width="100%" alt="Nuviko: all our Mac apps, one place. The App Library with Velieko, Curviko, Widiko, Ikooniko and Dockiko"></a>
 
 # Nuviko
 
-**All our Mac apps in one place.**<br>
-Install, open and update every app of the family from one calm window.
+**All our Mac apps in one place.**
 
-[![Latest version](https://img.shields.io/github/v/release/Catelixs/Nuviko?label=version&color=3b82f6)](https://github.com/Catelixs/Nuviko/releases/latest)
-![macOS 13+](https://img.shields.io/badge/macOS-13%2B-555?logo=apple&logoColor=white)
-![Apple Silicon and Intel](https://img.shields.io/badge/Apple%20Silicon%20%26%20Intel-✓-555)
-[![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-555)](LICENSE)
-![No tracking](https://img.shields.io/badge/tracking-none-22c55e)
+[![Download Nuviko](https://img.shields.io/github/v/release/Catelixs/Nuviko?style=for-the-badge&label=Download&color=1d6dff)](https://github.com/Catelixs/Nuviko/releases/latest/download/Nuviko.dmg)
+[![macOS 13 or newer](https://img.shields.io/badge/macOS-13%2B-14152b?style=for-the-badge&logo=apple&logoColor=white)](#install)
+[![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/catelixs)
+
+Free · open source · no account · no tracking · Apple silicon and Intel · in beta
 
 **English** · [Nederlands](README.nl.md)
 
-### [⬇︎ Download Nuviko](https://github.com/Catelixs/Nuviko/releases/latest/download/Nuviko.dmg)
-
-Free · no account · in beta
-
-<img src="docs/images/library-en.png" width="760" alt="The App Library in Nuviko">
-
 </div>
 
-## The family
+We make small, free apps that give your Mac a look of its own: moving wallpapers, other cursors, widgets, icons. **Nuviko is where they come together.** Pick what you like, install it with one click, and never think about updates again.
+
+## Meet the family
 
 | | App | What it does | |
 |:---:|---|---|---|
-| <img src="docs/images/apps/Velieko.png" width="48"> | **[Velieko](https://github.com/Catelixs/Velieko)** | Live wallpapers: your own videos and photos, or calm moving landscapes, with a clock if you like. | ✅ Available |
-| <img src="docs/images/apps/Curviko.png" width="48"> | **[Curviko](https://github.com/Catelixs/Curviko)** | Your own cursors, trails, motion blur, click effects and a little buddy that follows your mouse. | ✅ Available |
-| <img src="docs/images/apps/Widiko.png" width="48"> | **[Widiko](https://github.com/Catelixs/Widiko)** | Desktop widgets you design yourself: clocks, weather, calendar, photos and more. | ✅ Available |
-| <img src="docs/images/apps/Ikooniko.png" width="48"> | **[Ikooniko](https://github.com/Catelixs/Ikooniko)** | Other icons for your apps and folders, and packs that restyle your whole Mac at once. | ✅ Available |
-| <img src="docs/images/apps/Dockiko.png" width="48"> | **Dockiko** | Themes and more ways to give the Dock of your Mac a look of its own. | 🔜 Soon |
+| <img src="docs/images/apps/Velieko.png" width="48"> | **[Velieko](https://github.com/Catelixs/Velieko)** | Live wallpapers: your own videos and photos, or calm moving landscapes, with a clock if you like. | ✅&nbsp;Available |
+| <img src="docs/images/apps/Curviko.png" width="48"> | **[Curviko](https://github.com/Catelixs/Curviko)** | Your own cursors, trails, motion blur, click effects and a little buddy that follows your mouse. | ✅&nbsp;Available |
+| <img src="docs/images/apps/Widiko.png" width="48"> | **[Widiko](https://github.com/Catelixs/Widiko)** | Desktop widgets you design yourself: clocks, weather, calendar, photos and more. | ✅&nbsp;Available |
+| <img src="docs/images/apps/Ikooniko.png" width="48"> | **[Ikooniko](https://github.com/Catelixs/Ikooniko)** | Other icons for your apps and folders, and packs that restyle your whole Mac at once. | ✅&nbsp;Available |
+| <img src="docs/images/apps/Dockiko.png" width="48"> | **Dockiko** | Themes and more ways to give the Dock of your Mac a look of its own. | 🔜&nbsp;Soon |
 
-New apps show up in Nuviko by themselves, without a new version of Nuviko.
+New apps show up in Nuviko by themselves.
+
+## What Nuviko does for you
+
+<img src="docs/images/readme/updates-en.webp" width="100%" alt="Everything updated with one click: the Updates page with two updates ready">
+
+**Update all** does them in one go, and you see how far each one is. Nuviko looks once a day, and can also do it by itself for apps that are not open.
+
+<br>
+
+<img src="docs/images/readme/style-en.webp" width="100%" alt="One style for every app: the App style page with nine themes">
+
+Choose a theme, colours, corners, letters and even the progress bar. **One click gives the style to your other apps too.** Don't like it? Back to the standard, with undo.
+
+<br>
+
+<img src="docs/images/readme/back-en.webp" width="100%" alt="Changed your mind? Put the previous version back from the history">
+
+Every update keeps the version you had. One click puts it back, and your settings stay.
+
+<details>
+<summary><b>Everything else it can do</b></summary>
+
+- **Checked before it is installed:** every download is compared with GitHub's SHA-256, and the signature and the app itself are checked too.
+- **Forgotten downloads:** an app you left in Downloads? Nuviko moves it to Applications, or puts the extra copy in the Trash.
+- **Menu bar:** the number of updates and every app one click away.
+- **Arrange your library:** your own order, small or large cards, and hide what you don't use.
+- **Your styles:** save the look you made, or share it as a file.
+- **English and Dutch:** follows your Mac, or choose yourself.
+</details>
 
 ## Install
 
@@ -49,29 +73,17 @@ That's it. You only do this once: **the apps you install with Nuviko open withou
 Apple only trusts apps from developers with a paid developer account who send every version to Apple. Nuviko is a free hobby project without that account. All the code is here, so anyone can check it or build the app themselves.
 </details>
 
-## What it does
+## Privacy
+
+**No account, no ads, no tracking, nothing is counted.** Nuviko only asks GitHub for the list of apps, their pictures and newest versions, and downloads the apps you choose from there. Like every website, GitHub sees your IP address. You can turn the daily check off.
+
+## Say hello
 
 | | |
 |---|---|
-| ⬇️ **Install with one click** | Downloads the app from its GitHub release, checks it against GitHub's SHA-256 and puts it in Applications. |
-| 🔄 **Updates** | Looks once a day. **Update all** in one go; an open app closes for a moment and comes back with all its settings. Or let Nuviko do it by itself. |
-| ↩️ **Back in one click** | The previous version is kept at every update. Doesn't the new one work out? Put the old one back, even without internet. |
-| 📦 **Forgotten downloads** | An app you downloaded yourself and left in Downloads? Nuviko moves it to Applications, or trashes the extra copy. |
-| 🎨 **One style everywhere** | Pick a theme and give it to all apps with one click. Nine themes, your own colours and progress bar. |
-| 🧭 **Menu bar** | The number of updates and every app one click away. |
-| 🇳🇱 **English and Dutch** | Follows your Mac, or choose yourself. |
-
-## Privacy
-
-**No account, no ads, no tracking, nothing is counted.** Nuviko only asks GitHub for the list of apps and their newest versions, and downloads the apps you choose from there. Like every website, GitHub sees your IP address. You can turn the daily check off.
-
-## Support
-
-Nuviko and every app of the family are free and stay free. Like them? You can treat us:
-
-[![Buy us a coffee on Ko-fi](https://img.shields.io/badge/☕%20Buy%20us%20a%20coffee-Ko--fi-ff5e5b)](https://ko-fi.com/catelixs)
-
-Found a problem or have an idea? [Open an issue](https://github.com/Catelixs/Nuviko/issues).
+| 🐛 **Something wrong?** | [Report a problem](https://github.com/Catelixs/Nuviko/issues/new/choose) |
+| 💡 **An idea?** | [Tell us](https://github.com/Catelixs/Nuviko/issues/new/choose) |
+| ☕ **Like it?** | Everything is free and stays free. You can [buy us a coffee](https://ko-fi.com/catelixs), or give Nuviko a star. |
 
 <details>
 <summary><b>For developers</b></summary>

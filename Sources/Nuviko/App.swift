@@ -93,9 +93,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     // MARK: Window
 
+    private static var windowType: NSWindow.Type {
+        #if DEBUG
+        if QuietWindow.isOn { return QuietWindow.self }
+        #endif
+        return NSWindow.self
+    }
+
     @objc func openWindow() {
         if window == nil {
-            let new = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1140, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            let new = Self.windowType.init(contentRect: NSRect(x: 0, y: 0, width: 1140, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             new.title = AppInfo.displayName
             new.titleVisibility = .hidden // the page has its own, next to the tabs
             new.titlebarAppearsTransparent = true
@@ -115,6 +122,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         finishesFirst = false
         showStatusItem(settings.values.showsMenuIcon)
         hub.scan()
+        #if DEBUG
+        // For pictures while someone works on this Mac: nothing comes to the front, in the Dock or on the screen.
+        if QuietWindow.isOn { window?.alphaValue = 0; window?.ignoresMouseEvents = true; window?.orderBack(nil); return }
+        #endif
         // In the Dock and with a menu bar as long as the window is open.
         NSApp.setActivationPolicy(.regular)
         window?.makeKeyAndOrderFront(nil)

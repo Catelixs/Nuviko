@@ -1,39 +1,63 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="128" alt="Icoon van Nuviko">
+<a href="https://github.com/Catelixs/Nuviko/releases/latest"><img src="docs/images/readme/hero-nl.webp" width="100%" alt="Nuviko: al onze Mac-apps op één plek. De App-bibliotheek met Velieko, Curviko, Widiko, Ikooniko en Dockiko"></a>
 
 # Nuviko
 
-**Al onze Mac-apps op één plek.**<br>
-Installeer, open en werk elke app van de familie bij vanuit één rustig venster.
+**Al onze Mac-apps op één plek.**
 
-[![Nieuwste versie](https://img.shields.io/github/v/release/Catelixs/Nuviko?label=versie&color=3b82f6)](https://github.com/Catelixs/Nuviko/releases/latest)
-![macOS 13+](https://img.shields.io/badge/macOS-13%2B-555?logo=apple&logoColor=white)
-![Apple Silicon en Intel](https://img.shields.io/badge/Apple%20Silicon%20%26%20Intel-✓-555)
-[![Licentie GPL-3.0](https://img.shields.io/badge/licentie-GPL--3.0-555)](LICENSE)
-![Geen tracking](https://img.shields.io/badge/tracking-geen-22c55e)
+[![Download Nuviko](https://img.shields.io/github/v/release/Catelixs/Nuviko?style=for-the-badge&label=Download&color=1d6dff)](https://github.com/Catelixs/Nuviko/releases/latest/download/Nuviko.dmg)
+[![macOS 13 of nieuwer](https://img.shields.io/badge/macOS-13%2B-14152b?style=for-the-badge&logo=apple&logoColor=white)](#installeren)
+[![Ko-fi](https://img.shields.io/badge/Steun%20ons-Ko--fi-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/catelixs)
+
+Gratis · open source · geen account · geen tracking · Apple silicon en Intel · in bèta
 
 [English](README.md) · **Nederlands**
 
-### [⬇︎ Download Nuviko](https://github.com/Catelixs/Nuviko/releases/latest/download/Nuviko.dmg)
-
-Gratis · geen account · in bèta
-
-<img src="docs/images/library-nl.png" width="760" alt="De App-bibliotheek in Nuviko">
-
 </div>
 
-## De familie
+Wij maken kleine, gratis apps die je Mac een eigen uiterlijk geven: bewegende achtergronden, andere cursors, widgets, iconen. **In Nuviko komen ze samen.** Kies wat je leuk vindt, installeer het met één klik en denk nooit meer na over updates.
+
+## Maak kennis met de familie
 
 | | App | Wat het doet | |
 |:---:|---|---|---|
-| <img src="docs/images/apps/Velieko.png" width="48"> | **[Velieko](https://github.com/Catelixs/Velieko)** | Bewegende achtergronden: je eigen video's en foto's, of rustige bewegende landschappen, met een klok als je wilt. | ✅ Beschikbaar |
-| <img src="docs/images/apps/Curviko.png" width="48"> | **[Curviko](https://github.com/Catelixs/Curviko)** | Je eigen cursors, sporen, bewegingsonscherpte, klikeffecten en een maatje dat je muis volgt. | ✅ Beschikbaar |
-| <img src="docs/images/apps/Widiko.png" width="48"> | **[Widiko](https://github.com/Catelixs/Widiko)** | Bureaubladwidgets die je zelf ontwerpt: klokken, weer, agenda, foto's en meer. | ✅ Beschikbaar |
-| <img src="docs/images/apps/Ikooniko.png" width="48"> | **[Ikooniko](https://github.com/Catelixs/Ikooniko)** | Andere iconen voor je apps en mappen, en pakketten die je hele Mac in één keer een nieuwe stijl geven. | ✅ Beschikbaar |
-| <img src="docs/images/apps/Dockiko.png" width="48"> | **Dockiko** | Thema's en meer manieren om het Dock van je Mac een eigen uiterlijk te geven. | 🔜 Binnenkort |
+| <img src="docs/images/apps/Velieko.png" width="48"> | **[Velieko](https://github.com/Catelixs/Velieko)** | Bewegende achtergronden: je eigen video's en foto's, of rustige bewegende landschappen, met een klok als je wilt. | ✅&nbsp;Beschikbaar |
+| <img src="docs/images/apps/Curviko.png" width="48"> | **[Curviko](https://github.com/Catelixs/Curviko)** | Je eigen cursors, sporen, bewegingsonscherpte, klikeffecten en een maatje dat je muis volgt. | ✅&nbsp;Beschikbaar |
+| <img src="docs/images/apps/Widiko.png" width="48"> | **[Widiko](https://github.com/Catelixs/Widiko)** | Bureaubladwidgets die je zelf ontwerpt: klokken, weer, agenda, foto's en meer. | ✅&nbsp;Beschikbaar |
+| <img src="docs/images/apps/Ikooniko.png" width="48"> | **[Ikooniko](https://github.com/Catelixs/Ikooniko)** | Andere iconen voor je apps en mappen, en pakketten die je hele Mac in één keer een nieuwe stijl geven. | ✅&nbsp;Beschikbaar |
+| <img src="docs/images/apps/Dockiko.png" width="48"> | **Dockiko** | Thema's en meer manieren om het Dock van je Mac een eigen uiterlijk te geven. | 🔜&nbsp;Binnenkort |
 
-Nieuwe apps verschijnen vanzelf in Nuviko, zonder nieuwe versie van Nuviko.
+Nieuwe apps verschijnen vanzelf in Nuviko.
+
+## Wat Nuviko voor je doet
+
+<img src="docs/images/readme/updates-nl.webp" width="100%" alt="Alles bijgewerkt met één klik: de pagina Updates met twee updates klaar">
+
+**Werk alles bij** doet ze in één keer, en je ziet hoe ver elke update is. Nuviko kijkt één keer per dag, en kan apps die niet open zijn ook zelf bijwerken.
+
+<br>
+
+<img src="docs/images/readme/style-nl.webp" width="100%" alt="Eén stijl voor al je apps: de pagina App-stijl met negen thema's">
+
+Kies een thema, kleuren, hoeken, letters en zelfs de voortgangsbalk. **Met één klik krijgen je andere apps dezelfde stijl.** Toch niet mooi? Terug naar de standaard, met ongedaan maken.
+
+<br>
+
+<img src="docs/images/readme/back-nl.webp" width="100%" alt="Toch liever de oude? Zet de vorige versie terug vanuit de geschiedenis">
+
+Bij elke update blijft de versie die je had bewaard. Met één klik staat hij terug, en je instellingen blijven.
+
+<details>
+<summary><b>Wat het nog meer kan</b></summary>
+
+- **Gecontroleerd vóór het installeren:** elke download wordt vergeleken met de SHA-256 van GitHub, en ook de handtekening en de app zelf worden nagekeken.
+- **Vergeten downloads:** een app in Downloads laten staan? Nuviko zet hem in Programma's, of legt de extra kopie in de prullenmand.
+- **Menubalk:** het aantal updates en elke app met één klik.
+- **Je bibliotheek ordenen:** je eigen volgorde, kleine of grote kaarten, en verbergen wat je niet gebruikt.
+- **Jouw stijlen:** bewaar het uiterlijk dat je maakte, of deel het als bestand.
+- **Nederlands en Engels:** volgt je Mac, of kies zelf.
+</details>
 
 ## Installeren
 
@@ -49,29 +73,17 @@ Klaar. Dit doe je maar één keer: **de apps die je met Nuviko installeert, open
 Apple vertrouwt alleen apps van ontwikkelaars met een betaald ontwikkelaarsaccount die elke versie naar Apple sturen. Nuviko is een gratis hobbyproject zonder dat account. Alle code staat hier, dus iedereen kan het nakijken of de app zelf bouwen.
 </details>
 
-## Wat het doet
+## Privacy
+
+**Geen account, geen advertenties, geen tracking, er wordt niets geteld.** Nuviko vraagt GitHub alleen naar de lijst met apps, hun plaatjes en nieuwste versies, en downloadt daar de apps die jij kiest. Zoals elke website ziet GitHub je IP-adres. De dagelijkse controle kun je uitzetten.
+
+## Laat van je horen
 
 | | |
 |---|---|
-| ⬇️ **Installeren met één klik** | Downloadt de app van zijn GitHub-release, controleert hem met de SHA-256 van GitHub en zet hem in Programma's. |
-| 🔄 **Updates** | Kijkt één keer per dag. **Alles bijwerken** in één keer; een geopende app gaat even dicht en komt terug met al zijn instellingen. Of laat Nuviko het zelf doen. |
-| ↩️ **Terug met één klik** | Bij elke update blijft de vorige versie bewaard. Bevalt de nieuwe niet? Zet de oude terug, ook zonder internet. |
-| 📦 **Vergeten downloads** | Een app die je zelf downloadde en in Downloads liet staan? Nuviko zet hem in Programma's, of gooit de extra kopie weg. |
-| 🎨 **Eén stijl overal** | Kies een thema en geef het met één klik aan alle apps. Negen thema's, je eigen kleuren en voortgangsbalk. |
-| 🧭 **Menubalk** | Het aantal updates en elke app met één klik. |
-| 🇳🇱 **Nederlands en Engels** | Volgt je Mac, of kies zelf. |
-
-## Privacy
-
-**Geen account, geen advertenties, geen tracking, er wordt niets geteld.** Nuviko vraagt GitHub alleen naar de lijst met apps en hun nieuwste versies, en downloadt daar de apps die jij kiest. Zoals elke website ziet GitHub je IP-adres. De dagelijkse controle kun je uitzetten.
-
-## Steunen
-
-Nuviko en alle apps van de familie zijn gratis en blijven gratis. Vind je ze fijn? Dan kun je ons trakteren:
-
-[![Trakteer ons op een koffie via Ko-fi](https://img.shields.io/badge/☕%20Trakteer%20op%20een%20koffie-Ko--fi-ff5e5b)](https://ko-fi.com/catelixs)
-
-Een probleem of een idee? [Meld het hier](https://github.com/Catelixs/Nuviko/issues).
+| 🐛 **Gaat er iets mis?** | [Meld een probleem](https://github.com/Catelixs/Nuviko/issues/new/choose) |
+| 💡 **Een idee?** | [Vertel het ons](https://github.com/Catelixs/Nuviko/issues/new/choose) |
+| ☕ **Vind je het fijn?** | Alles is gratis en blijft gratis. Je kunt ons [op een koffie trakteren](https://ko-fi.com/catelixs), of Nuviko een ster geven. |
 
 <details>
 <summary><b>Voor ontwikkelaars</b></summary>

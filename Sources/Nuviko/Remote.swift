@@ -2,6 +2,13 @@
 import AppKit
 import SwiftUI
 
+/// NUVIKO_QUIET=1: an invisible window that looks active, for pictures with `picture` in NUVIKO_REMOTE.
+final class QuietWindow: NSWindow {
+    static let isOn = ProcessInfo.processInfo.environment["NUVIKO_QUIET"] != nil
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+}
+
 /// Debug builds only: drive Nuviko from a file, for trying things without clicking.
 /// NUVIKO_REMOTE=/path/file; each line written there is done once:
 /// `tab library`, `detail velieko`, `install velieko [1.3.3]`, `update all`, `restore velieko`,
@@ -82,7 +89,7 @@ import SwiftUI
             await withTaskGroup(of: Void.self) { group in for _ in 0..<(Int(words[1]) ?? 10) { group.addTask { await run(Array(words.dropFirst(2))) } } }
         case "picture":
             // The window as a picture, also while the screen is locked: `picture /path/file.png`.
-            guard words.count > 1, let view = NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.closable) })?.contentView,
+            guard words.count > 1, let view = NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.closable) })?.contentView?.superview,
                   let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
             view.cacheDisplay(in: view.bounds, to: image)
             try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
