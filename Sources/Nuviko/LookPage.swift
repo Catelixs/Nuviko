@@ -35,7 +35,7 @@ struct LookPage: View {
     }
 
     var body: some View {
-        ScrollView {
+        FindablePage {
             HStack(alignment: .top, spacing: 24) {
                 VStack(spacing: 14) { themes }.frame(maxWidth: .infinity)
                 VStack(spacing: 14) { own }.frame(maxWidth: .infinity)
@@ -69,7 +69,7 @@ struct LookPage: View {
         }
         HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text(L("Surprise me")).font(.system(size: 14, weight: .semibold))
+                Text(L("Surprise me")).font(.system(size: 14, weight: .semibold)).spot(L("Surprise me"))
                 Text(L("A new look with one click")).font(.system(size: 12))
             }
             Spacer()
@@ -80,7 +80,7 @@ struct LookPage: View {
         .background(style.shape().fill(LinearGradient(colors: ["#7A4DFF", "#D0336B", "#C2521D"].map { Color(hex: $0) }, startPoint: .leading, endPoint: .trailing)))
         Panel {
             let bar = settings.values.uiLook.progress
-            Text(L("Progress bar")).font(.system(size: 14, weight: .semibold))
+            Text(L("Progress bar")).font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading).spot(L("Progress bar"))
             Note(L("How far an install or update is. The example shows how it looks."))
             ProgressPreview(look: bar).padding(.vertical, 2)
             Row(L("Shape")) { segments(bind(\.progress.shape), ProgressLook.Shape.allCases.map { ($0, $0.title) }) }
@@ -142,7 +142,7 @@ struct LookPage: View {
         let look = settings.values.uiLook
         Heading(title: L("Make it your own")) { Button(L("Reset")) { settings.change { $0.uiLook = UILook() } }.controlSize(.small) }
         Panel {
-            Text(L("Colour of buttons"))
+            Text(L("Colour of buttons")).frame(maxWidth: .infinity, alignment: .leading).spot(L("Colour of buttons"))
             HStack(spacing: 4) {
                 let themed = Color(nsColor: Style(settings.values.uiTheme, dark: style.dark).accent)
                 Swatch(colours: [themed, themed], isSelected: look.accent == UILook.theme, title: L("Colour of the theme")) { bind(\.accent).wrappedValue = UILook.theme }
@@ -194,6 +194,7 @@ struct LookPage: View {
                 }
                 .controlSize(.small).disabled(isStandard)
                 .help(L("Theme, light or dark, and everything under Make it your own. You can undo it."))
+                .spot(L("Back to the standard look"))
             }
             Spacer()
         }

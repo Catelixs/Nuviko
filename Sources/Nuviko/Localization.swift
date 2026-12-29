@@ -212,7 +212,6 @@ enum Translations {
         "OK": "OK",
         "On GitHub": "Op GitHub",
         "On this Mac": "Op deze Mac",
-        "Only apps that are not open at that moment, so nothing stops while you use it. Every app keeps its settings.": "Alleen apps die op dat moment niet open zijn, zodat niets stopt terwijl je het gebruikt. Elke app houdt zijn instellingen.",
         "Open": "Open",
         "Open %@": "Open %@",
         "Open Nuviko…": "Open Nuviko…",
@@ -601,5 +600,15 @@ enum Translations {
         "Without the icon Nuviko quits when you close the window. Light or dark and the rest of the look are under App style.": "Zonder icoon stopt Nuviko als je het venster sluit. Licht of donker en de rest van het uiterlijk staan bij App-stijl.",
         "You have the most styles there can be. Remove one first.": "Je hebt het maximale aantal stijlen. Verwijder er eerst een.",
         "Your styles": "Jouw stijlen",
+        "Only apps that are closed at that moment, so nothing stops while you use it. Apps that are always on, such as your wallpaper or cursor, wait for your click, and so does Nuviko itself. It works while Nuviko is running; every app keeps its settings.": "Alleen apps die op dat moment dicht zijn, zodat niets stopt terwijl je het gebruikt. Apps die altijd aanstaan, zoals je achtergrond of cursor, wachten tot jij klikt, en Nuviko zelf ook. Het werkt zolang Nuviko draait; elke app houdt zijn instellingen.",
+        "Page": "Pagina",
+        "Find a setting": "Zoek een instelling",
+        "Go to": "Ga naar",
+        "Search settings, pages and apps": "Zoek instellingen, pagina's en apps",
+        "Nothing found. Try another word, such as “dark” or “updates”.": "Niets gevonden. Probeer een ander woord, zoals ‘donker’ of ‘updates’.",
+        "Nuviko is updated to version %@.": "Nuviko is bijgewerkt naar versie %@.",
+        "The notes of this version could not be loaded.": "De uitleg bij deze versie kon niet worden geladen.",
+        "Downloads, also updates": "Downloads, ook updates",
+        "GitHub counts downloads, not people: every new version counts again, and updates from inside an app count too, also your own. Nuviko itself is not in this number.": "GitHub telt downloads, geen mensen: elke nieuwe versie telt opnieuw, en updates vanuit een app tellen ook mee, ook die van jou. Nuviko zelf zit niet in dit getal.",
     ]
 }

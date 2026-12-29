@@ -20,7 +20,7 @@ struct Heading<Trailing: View>: View {
     @ViewBuilder let trailing: Trailing
 
     var body: some View {
-        HStack { Text(title).font(.system(size: 14, weight: .semibold)); Spacer(); trailing }.frame(minHeight: 24)
+        HStack { Text(title).font(.system(size: 14, weight: .semibold)); Spacer(); trailing }.frame(minHeight: 24).spot(title)
     }
 }
 
@@ -76,7 +76,7 @@ struct Row<Control: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 6) { SettingTitle(title: title, reset: reset); Spacer(minLength: 8); control.labelsHidden() }.frame(minHeight: 22)
+        HStack(spacing: 6) { SettingTitle(title: title, reset: reset); Spacer(minLength: 8); control.labelsHidden() }.frame(minHeight: 22).spot(title)
     }
 }
 
@@ -141,6 +141,7 @@ struct Amount: View {
                 .labelsHidden().controlSize(.small).accessibilityLabel(title).accessibilityHint(hint ?? "")
             if let hint { Note(hint).font(.system(size: 11)) }
         }
+        .spot(title)
     }
 }
 

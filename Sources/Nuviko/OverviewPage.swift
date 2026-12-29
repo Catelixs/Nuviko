@@ -34,8 +34,9 @@ struct OverviewPage: View {
         let stats = projects.stats.values
         let toRelease = hub.apps.filter { isAhead($0) }.count
         return HStack(spacing: 12) {
-            tile(L("Downloads"), stats.reduce(0) { $0 + $1.downloads }.formatted(), "arrow.down.circle.fill",
-                 note: DownloadHistory.shared.added(within: 7).map { L("+%d this week", $0) })
+            tile(L("Downloads, also updates"), stats.reduce(0) { $0 + $1.downloads }.formatted(), "arrow.down.circle.fill",
+                 note: DownloadHistory.shared.added(within: 7).map { L("+%d this week", $0) },
+                 help: L("GitHub counts downloads, not people: every new version counts again, and updates from inside an app count too, also your own. Nuviko itself is not in this number."))
             tile(L("Published apps"), "\(hub.releases.count) / \(hub.apps.count)", "shippingbox.fill")
             tile(L("Open issues"), stats.reduce(0) { $0 + $1.openIssues }.formatted(), "exclamationmark.bubble.fill")
             tile(L("Stars"), stats.reduce(0) { $0 + $1.stars }.formatted(), "star.fill")
@@ -43,17 +44,18 @@ struct OverviewPage: View {
         }
     }
 
-    private func tile(_ title: String, _ value: String, _ icon: String, highlighted: Bool = false, note: String? = nil) -> some View {
+    private func tile(_ title: String, _ value: String, _ icon: String, highlighted: Bool = false, note: String? = nil, help: String = "") -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: icon).font(.system(size: 12)).foregroundColor(highlighted ? style.accentColor : .secondary)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(projects.stats.isEmpty && projects.isLoading ? "…" : value).font(.system(size: 24, weight: .bold)).monospacedDigit()
-                if let note { Text(note).font(.system(size: 11)).foregroundColor(.green) }
+                if let note { Text(note).font(.system(size: 11)).foregroundColor(.green).lineLimit(1).minimumScaleFactor(0.7) }
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(style.shape().fill(Color(nsColor: style.box)))
         .overlay(style.shape().strokeBorder(highlighted ? style.accentColor.opacity(0.7) : Color(nsColor: style.border), lineWidth: highlighted ? 2 : 1))
+        .help(help)
     }
 
     // MARK: One app

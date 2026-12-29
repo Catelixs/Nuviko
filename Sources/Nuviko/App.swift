@@ -40,7 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             DispatchQueue.main.async { self?.showUpdateCount(); self?.quitWhenDone() }
         }.store(in: &subscriptions)
         keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, let window = self.window, event.window === window, window.attachedSheet == nil, !(window.firstResponder is NSText) else { return event }
+            guard let self, let window = self.window, event.window === window, window.attachedSheet == nil else { return event }
+            if Search.shared.handle(event.keyCode) { return nil }
+            guard !(window.firstResponder is NSText) else { return event }
             return Tour.shared.handle(event) ? nil : event
         }
         // On the main thread, before anything in the background asks whether developer access is on.
@@ -244,6 +246,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func update(_ sender: NSMenuItem) { if let app = app(sender) { Task { @MainActor in await hub.install(app) } } }
     @objc private func updateAll() { Task { @MainActor in await hub.updateAll() } }
     @objc private func checkNow() { Task { @MainActor in await hub.check() } }
+    @objc private func find() { if window == nil { openWindow() }; if window?.attachedSheet == nil { Search.shared.open() } }
+    @objc private func goTo(_ sender: NSMenuItem) {
+        guard let tab = (sender.representedObject as? String).flatMap(Tab.init), Tour.shared.step == nil, window?.attachedSheet == nil else { return }
+        if window == nil { openWindow() }
+        Search.shared.close()
+        Navigation.shared.tab = tab
+    }
     @objc private func showSettings() { openWindow(); Navigation.shared.tab = .settings }
     @objc private func toggleLogin() { LoginItem.set(!LoginItem.isOn); if hub.message != nil { openWindow() } }
 
@@ -272,6 +281,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         edit.addItem(withTitle: L("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         edit.addItem(withTitle: L("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: L("Select all"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+
+        edit.addItem(.separator())
+        add(edit, L("Find a setting") + "…", #selector(find), "f")
+
+        // ⌘1 to ⌘5, in the order of the sidebar.
+        let go = submenu(L("Go to"))
+        for (index, tab) in Tab.forEveryone.enumerated() {
+            let item = add(go, tab.title, #selector(goTo(_:)), "\(index + 1)")
+            item.representedObject = tab.rawValue
+        }
 
         let windows = submenu(L("Window"))
         windows.addItem(withTitle: L("Minimise"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")

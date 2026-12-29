@@ -6,7 +6,7 @@ struct UpdatesPage: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
-        ScrollView {
+        FindablePage {
             VStack(alignment: .leading, spacing: 18) {
                 UpdateSummary(hub: hub)
                 NuvikoUpdateRow()
@@ -34,7 +34,7 @@ struct UpdatesPage: View {
                     SwitchRow(L("Look for new versions every day"), Binding(get: { settings.values.checksForUpdates }, set: { on in settings.change { $0.checksForUpdates = on } }))
                     SwitchRow(L("Install updates by itself"), Binding(get: { settings.values.updatesAutomatically }, set: { on in settings.change { $0.updatesAutomatically = on } }))
                         .disabled(!settings.values.checksForUpdates)
-                    Note(L("Only apps that are not open at that moment, so nothing stops while you use it. Every app keeps its settings."))
+                    Note(L("Only apps that are closed at that moment, so nothing stops while you use it. Apps that are always on, such as your wallpaper or cursor, wait for your click, and so does Nuviko itself. It works while Nuviko is running; every app keeps its settings."))
                 }
                 history
             }
@@ -107,7 +107,7 @@ private struct UpdateRow: View {
                     Text(app.name).font(.system(size: 14, weight: .semibold))
                     Text([L("Version %@ → %@", old, release.version), release.size > 0 ? Diagnostics.bytes(Int64(release.size)) : nil, release.date?.day]
                         .compactMap { $0 }.joined(separator: " · ")).font(.system(size: 12)).foregroundColor(.secondary)
-                    Text(ReleaseNotes.text(release.notes)).font(.system(size: 12)).lineLimit(3).foregroundColor(.secondary)
+                    Text(ReleaseNotes.text(release.notes, short: true)).font(.system(size: 12)).lineLimit(3).foregroundColor(.secondary)
                     if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure) }
                 }
                 Spacer(minLength: 8)

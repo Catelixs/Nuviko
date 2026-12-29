@@ -470,7 +470,7 @@ struct AppActions: View {
 
     private func notesButton(_ release: GitHub.Release) -> some View {
         Button(L("What's new")) { showsNotes = true }
-            .popover(isPresented: $showsNotes, arrowEdge: .bottom) { ReleaseNotes(app: app, release: release) }
+            .popover(isPresented: $showsNotes, arrowEdge: .bottom) { ReleaseNotes(name: app.name, release: release) }
     }
 
     @ViewBuilder private func progress(_ activity: Activity) -> some View {
@@ -487,12 +487,12 @@ struct AppActions: View {
 
 /// What a release says about itself on GitHub.
 struct ReleaseNotes: View {
-    let app: CatalogApp
+    let name: String
     let release: GitHub.Release
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(app.name) \(release.version)").font(.system(size: 15, weight: .semibold))
+            Text("\(name) \(release.version)").font(.system(size: 15, weight: .semibold))
             ScrollView {
                 Text(Self.text(release.notes)).font(.system(size: 13)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
             }
@@ -502,8 +502,21 @@ struct ReleaseNotes: View {
         .padding(16).frame(width: 380)
     }
 
-    static func text(_ notes: String) -> AttributedString {
-        let trimmed = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Only bold, links and so on are drawn; the marks for headings, lists and quotes become plain text. `short` is for a few
+    /// lines in a list: without the headings and the quotes around the news.
+    static func text(_ notes: String, short: Bool = false) -> AttributedString {
+        var lines: [String] = []
+        for raw in notes.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces), indent = String(raw.prefix { $0 == " " })
+            let isHeading = line.hasPrefix("#") && line.drop { $0 == "#" }.hasPrefix(" "), isQuote = line.hasPrefix(">")
+            if line.hasPrefix("![") || line.hasPrefix("<!--") || (short && (isHeading || isQuote || line.isEmpty)) { continue }
+            if line.count >= 3, line.allSatisfy({ $0 == "-" }) { if !short { lines.append("") } }
+            else if isHeading { lines.append("**" + line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "**", with: "") + "**") }
+            else if isQuote { lines.append(line.drop { $0 == ">" }.trimmingCharacters(in: .whitespaces)) }
+            else if line.hasPrefix("- ") || line.hasPrefix("* ") { lines.append(indent + "• " + line.dropFirst(2)) }
+            else { lines.append(raw) }
+        }
+        let trimmed = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return AttributedString(L("No notes for this version.")) }
         return (try? AttributedString(markdown: trimmed, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(trimmed)
     }

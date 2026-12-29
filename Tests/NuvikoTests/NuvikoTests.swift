@@ -145,6 +145,47 @@ struct NuvikoTests {
         #expect(!String(ReleaseNotes.text("   ").characters).isEmpty)
     }
 
+    /// No loose marks such as "## New" or "> Beta"; a short text starts with the news itself.
+    @Test func releaseNotesHaveNoLooseMarks() {
+        let notes = "> **Beta:** still in beta.\r\n\r\n## New\r\n- **Fast:** quicker\n  - deeper\n---\n![picture](https://a.b/c.png)\n# 1.0 # best\n#nothashtag 3 > 2"
+        #expect(String(ReleaseNotes.text(notes, short: true).characters) == "• Fast: quicker\n  • deeper\n#nothashtag 3 > 2")
+        let full = String(ReleaseNotes.text(notes).characters)
+        #expect(full.hasPrefix("Beta: still in beta.") && full.contains("\nNew\n") && !full.contains("##") && !full.contains("---") && !full.contains("picture"))
+        #expect(!String(ReleaseNotes.text("## Only a heading", short: true).characters).isEmpty)
+    }
+
+    // MARK: Search
+
+    /// Every setting ⌘F knows is still on its page, under that name.
+    @Test func whatSearchFindsIsStillThere() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/Nuviko")
+        let files: [Tab: [String]] = [.settings: ["MainView", "Updater"], .updates: ["UpdatesPage"], .look: ["LookPage"]]
+        for setting in Setting.all {
+            let code = try (files[setting.tab] ?? []).map { try String(contentsOf: sources.appendingPathComponent($0 + ".swift"), encoding: .utf8) }.joined()
+            let name = NSRegularExpression.escapedPattern(for: "L(\"\(setting.title)\")")
+            #expect(code.range(of: "(Row|SettingsGroup|Heading|Amount|title: |spot)\\(?(title: )?" + name, options: .regularExpression) != nil, "\(setting.title)")
+        }
+        #expect(Set(Setting.all.map(\.id)).count == Setting.all.count)
+    }
+
+    @Test func searchFindsInBothLanguages() {
+        func first(_ query: String) -> String? { Found.find(query, tabs: Tab.forEveryone, apps: Catalog.builtIn).first?.id }
+        #expect(first("donker") == "look|Start with a theme" && first("DARK mode") == "look|Start with a theme")
+        #expect(first("taal") == "settings|Language" && first("curv") == "app|curviko")
+        #expect(first("automatisch bijwerken") == "updates|Install updates by itself")
+        #expect(first("ronde hoeken") == "look|Round corners")
+        #expect(Found.find("   ").isEmpty && Found.find("xyzzy", apps: Catalog.builtIn).isEmpty)
+        #expect(Found.find(String(repeating: "a ", count: 100_000), apps: Catalog.builtIn).count < 100)
+    }
+
+    @Test func tellsAboutAnUpdateOnce() {
+        #expect(Updates.isUpdate(from: "0.4.0", to: "0.5.0", knowsNuviko: true))
+        #expect(Updates.isUpdate(from: "", to: "0.5.0", knowsNuviko: true))
+        #expect(!Updates.isUpdate(from: "", to: "0.5.0", knowsNuviko: false))
+        #expect(!Updates.isUpdate(from: "0.5.0", to: "0.5.0", knowsNuviko: true))
+        #expect(!Updates.isUpdate(from: "0.6.0", to: "0.5.0", knowsNuviko: true))
+    }
+
     // MARK: Projects
 
     @Test func readsTheVersionFromEveryKindOfBuildScript() {

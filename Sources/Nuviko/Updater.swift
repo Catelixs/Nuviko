@@ -68,16 +68,24 @@ final class Updates: ObservableObject {
     @Published private(set) var state = State.unknown
     /// How far the download of a new Nuviko is (0...1); nil while it is not downloading.
     @Published private(set) var part: Double?
+    /// This is the first start of a newer Nuviko: the window says so, with what is new.
+    @Published var isJustUpdated = false
     private var timer: Timer?
 
     var available: Updater.Release? { if case let .available(release) = state { return release } else { return nil } }
 
     func start() {
+        let values = AppSettings.shared.values
+        isJustUpdated = Self.isUpdate(from: values.lastVersion, to: AppInfo.version, knowsNuviko: values.knowsBasics)
+        if values.lastVersion != AppInfo.version { AppSettings.shared.change { $0.lastVersion = AppInfo.version } }
         checkQuietly()
         // The app often stays open for weeks.
         timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.checkQuietly() }
         timer?.tolerance = 600
     }
+
+    /// Versions before 0.5.0 did not write down which one they were; someone who knows Nuviko already had one of those.
+    static func isUpdate(from old: String, to new: String, knowsNuviko: Bool) -> Bool { old.isEmpty ? knowsNuviko : GitHub.isNewer(new, than: old) }
 
     private func checkQuietly() {
         guard AppSettings.shared.values.checksForUpdates, Updater.isDue, !AppInfo.isTest, !SafeStart.isOn else { return }
@@ -170,6 +178,7 @@ struct UpdateSettings: View {
                 case .installing: UpdateBar(part: updates.part, width: 80); Text(updates.part != nil ? L("Downloading… %d%%", Int((updates.part ?? 0) * 100)) : L("Installing…"))
                 }
                 Text("\(AppInfo.version) Beta")
+                OwnNotesButton()
             }
             .foregroundColor(.secondary)
         }
@@ -211,6 +220,7 @@ struct NuvikoUpdateRow: View {
             // "Check now" above this list also asks for Nuviko itself, so this row only gets its own button when that one
             // is not there (no apps yet: the summary then offers the App Library instead).
             if let release = updates.available {
+                OwnNotesButton(release: release)
                 Button(Updater.canInstall ? L("Update") : L("Go to download")) { updates.install(release) }
                     .buttonStyle(.borderedProminent).disabled(!online.isOnline)
             } else if hub.installed.isEmpty {
@@ -233,6 +243,51 @@ struct NuvikoUpdateRow: View {
         case .failed: return now + " · " + L("Could not check. Are you online?")
         case .available(let release): return L("Version %@ → %@", AppInfo.version, release.version)
         case .installing: return L("Installing…") + " " + L("Nuviko starts again by itself.")
+        }
+    }
+}
+
+/// "What's new" for Nuviko itself: a version that is ready, or the one that is running now.
+struct OwnNotesButton: View {
+    var release: GitHub.Release?
+    @Local private var isShown = false
+
+    var body: some View {
+        Button(L("What's new")) { isShown = true }.controlSize(.small)
+            .popover(isPresented: $isShown, arrowEdge: .bottom) { OwnNotes(known: release) }
+    }
+}
+
+private struct OwnNotes: View {
+    let known: GitHub.Release?
+    @Local private var found: GitHub.Release?
+    @Local private var isAsking = true
+    @ObservedObject private var online = NuvikoOnline.shared
+
+    var body: some View {
+        if let release = known ?? found {
+            ReleaseNotes(name: AppInfo.name, release: release)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("\(AppInfo.name) \(AppInfo.version)").font(.system(size: 15, weight: .semibold))
+                if !online.isOnline {
+                    OfflineNotice(.other(en: "What is new shows here once you are online again.", nl: "Wat er nieuw is zie je hier zodra je weer online bent."), dutch: Translations.language == "nl")
+                } else if isAsking {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Note(L("The notes of this version could not be loaded."))
+                    Button(L("Read on GitHub")) { NSWorkspace.shared.open(AppInfo.releasesPage) }.buttonStyle(.link)
+                }
+            }
+            .padding(16).frame(width: 380, alignment: .leading)
+            .task(id: online.isOnline) {
+                guard online.isOnline else { return }
+                isAsking = true
+                let all = try? await GitHub.history(AppInfo.repository, diskImage: "\(AppInfo.name).dmg")
+                guard !Task.isCancelled else { return }
+                found = all?.first { $0.version == AppInfo.version }
+                isAsking = false
+            }
         }
     }
 }

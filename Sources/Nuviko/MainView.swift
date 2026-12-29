@@ -8,6 +8,7 @@ struct MainView: View {
     @ObservedObject private var updates = Updates.shared
     @ObservedObject private var tour = Tour.shared
     @ObservedObject private var access = DevAccess.shared
+    @ObservedObject private var search = Search.shared
     @Environment(\.colorScheme) private var colorScheme
     @Local private var mood: WallpaperMood?
 
@@ -18,8 +19,12 @@ struct MainView: View {
             Rectangle().fill(Color(nsColor: style.border)).frame(width: 1)
             VStack(spacing: 0) {
                 // The home page has a welcome instead.
-                Text(navigation.tab == .home ? "" : navigation.tab.title).font(.system(size: 20, weight: .bold))
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).frame(height: navigation.tab == .home ? 24 : 56).padding(.top, 8)
+                HStack {
+                    Text(navigation.tab == .home ? "" : navigation.tab.title).font(.system(size: 20, weight: .bold))
+                    Spacer()
+                    if navigation.tab == .settings || navigation.tab == .look { FindButton() }
+                }
+                    .padding(.horizontal, 24).frame(height: navigation.tab == .home ? 24 : 56).padding(.top, 8)
                 Group {
                     switch navigation.tab {
                     case .home: HomePage(hub: hub)
@@ -38,7 +43,8 @@ struct MainView: View {
                 footer.padding(.horizontal, 24).frame(height: 48)
             }
         }
-        .accessibilityHidden(tour.step != nil)
+        .accessibilityHidden(tour.step != nil || search.isOpen)
+        .overlay { if search.isOpen { SearchPanel() } }
         .overlayPreferenceValue(TourSpots.self) { TourView(spots: $0) }
         .frame(minWidth: 1060, minHeight: 680)
         .background(ThemeBackground(style: style))
@@ -56,7 +62,11 @@ struct MainView: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
-            if let message = hub.message {
+            if updates.isJustUpdated {
+                Text(L("Nuviko is updated to version %@.", AppInfo.version)).font(.system(size: 12))
+                OwnNotesButton()
+                Button(L("OK")) { updates.isJustUpdated = false }.controlSize(.small)
+            } else if let message = hub.message {
                 Text(message).font(.system(size: 12)).lineLimit(2)
                 Button(L("OK")) { hub.message = nil }.controlSize(.small)
             } else if AppInfo.isRunningFromDownload {
@@ -143,7 +153,7 @@ struct SettingsPage: View {
     }
 
     var body: some View {
-        ScrollView {
+        FindablePage {
             VStack(spacing: 18) {
                 SettingsGroup(L("General")) {
                     MenuRow(L("Language"), Binding(get: { settings.values.language }, set: { new in settings.change { $0.language = new } }), [("system", L("Like my Mac")), ("en", "English"), ("nl", "Nederlands")])

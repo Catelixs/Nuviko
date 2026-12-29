@@ -74,6 +74,8 @@ final class QuietWindow: NSWindow {
         case "update": await hub.updateAll()
         case "restore": if let app = app(1) { await hub.restorePrevious(app) }
         case "remove": if let app = app(1) { await hub.remove(app, withSettings: words.count > 2) }
+        case "find": Search.shared.open(); Search.shared.query = words.dropFirst().joined(separator: " ")
+        case "go": if let first = Search.shared.results.first { Search.shared.go(first) }
         case "close": NSApp.windows.first { $0.isVisible && $0.styleMask.contains(.closable) }?.close()
         case "open": (NSApp.delegate as? AppDelegate)?.openWindow()
         case "windows":

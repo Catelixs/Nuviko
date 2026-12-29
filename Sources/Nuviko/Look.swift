@@ -258,6 +258,8 @@ struct Preferences: Codable, Equatable {
     var hiddenApps: [String] = []
     /// The menu bar icon shows the number of updates next to it.
     var menuShowsCount = true
+    /// The Nuviko that ran last, to tell what is new after an update.
+    var lastVersion = ""
     /// Styles you saved, to go back to or to share.
     var savedStyles: [SavedStyle] = []
 
@@ -274,7 +276,7 @@ struct Preferences: Codable, Equatable {
         held = c.value(.held, held)
         startPage = c.value(.startPage, startPage); compactCards = c.value(.compactCards, compactCards)
         appOrder = c.value(.appOrder, appOrder); hiddenApps = c.value(.hiddenApps, hiddenApps)
-        menuShowsCount = c.value(.menuShowsCount, menuShowsCount)
+        menuShowsCount = c.value(.menuShowsCount, menuShowsCount); lastVersion = c.value(.lastVersion, lastVersion)
         savedStyles = Array(c.value(.savedStyles, savedStyles).prefix(SavedStyle.most))
     }
 }
