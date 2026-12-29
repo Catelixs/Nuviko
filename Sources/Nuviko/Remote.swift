@@ -7,6 +7,10 @@ final class QuietWindow: NSWindow {
     static let isOn = ProcessInfo.processInfo.environment["NUVIKO_QUIET"] != nil
     override var isKeyWindow: Bool { true }
     override var isMainWindow: Bool { true }
+    /// Letters are drawn as sharp as the picture (NUVIKO_QUIET=4), not as sharp as the screen.
+    override var backingScaleFactor: CGFloat {
+        ProcessInfo.processInfo.environment["NUVIKO_QUIET"].flatMap(Double.init).map { max($0, super.backingScaleFactor) } ?? super.backingScaleFactor
+    }
 }
 
 /// Debug builds only: drive Nuviko from a file, for trying things without clicking.
@@ -90,9 +94,16 @@ final class QuietWindow: NSWindow {
             // The same command many times at once: `many 10 install curviko`.
             await withTaskGroup(of: Void.self) { group in for _ in 0..<(Int(words[1]) ?? 10) { group.addTask { await run(Array(words.dropFirst(2))) } } }
         case "picture":
-            // The window as a picture, also while the screen is locked: `picture /path/file.png`.
+            // The window as a picture, also while the screen is locked: `picture /path/file.png [4]`, 4 times as sharp as a normal screen.
             guard words.count > 1, let view = NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.closable) })?.contentView?.superview,
-                  let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                  let usual = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+            var image = usual
+            if words.count > 2, let sharp = Double(words[2]),
+               let large = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width * sharp), pixelsHigh: Int(view.bounds.height * sharp),
+                                            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
+                large.size = view.bounds.size
+                image = large
+            }
             view.cacheDisplay(in: view.bounds, to: image)
             try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
         case "size":
