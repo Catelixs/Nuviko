@@ -19,7 +19,8 @@ enum AppInfo {
     static let repository = "catelixs/Nuviko"
     static var releasesPage: URL { URL(string: "https://github.com/\(repository)/releases/latest")! }
     /// True when it runs from the disk image, or from the hidden place macOS uses for downloads that were not moved yet.
-    static var isRunningFromDownload: Bool { let path = Bundle.main.bundlePath; return path.hasPrefix("/Volumes/") || path.contains("/AppTranslocation/") }
+    static var isRunningFromDownload: Bool { isDownload(Bundle.main.bundlePath) }
+    static func isDownload(_ path: String) -> Bool { path.hasPrefix("/Volumes/") || path.contains("/AppTranslocation/") }
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     /// Only the unit tests; a demo with NUVIKO_HOME still talks to the apps.
     static var isUnitTest: Bool { ProcessInfo.processInfo.processName.contains("xctest") || NSClassFromString("XCTestCase") != nil }

@@ -5,7 +5,8 @@ import AppKit
 enum InstallerDisk {
     /// Looks a moment after the start, so the window comes first.
     static func ejectLeftOver() {
-        guard !AppInfo.isTest, !Bundle.main.bundlePath.hasPrefix("/Volumes/") else { return }
+        // Opened straight from the download, Nuviko may still run from that disk, also when macOS shows another path.
+        guard !AppInfo.isTest, !AppInfo.isRunningFromDownload else { return }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) {
             let keys: [URLResourceKey] = [.volumeIsReadOnlyKey, .volumeIsEjectableKey, .volumeIsInternalKey]
             for volume in FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? [] {

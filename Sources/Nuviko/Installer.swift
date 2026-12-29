@@ -109,6 +109,15 @@ enum Installer {
         return files.compactMap { file in version(file).map { (file, $0) } }
     }
 
+    /// At the start: what is left when Nuviko was stopped halfway. A kept version that was put aside gets its name back.
+    static func tidy() {
+        let files = FileManager.default
+        for file in (try? files.contentsOfDirectory(at: previousVersions, includingPropertiesForKeys: nil)) ?? [] {
+            if file.pathExtension == "part" { try? files.removeItem(at: file) }
+            if file.pathExtension == "restoring" { try? files.moveItem(at: file, to: file.deletingPathExtension()) }
+        }
+    }
+
     /// Packs the app as it is now, still under another name; `keep` makes it the kept version. Until then the one that was
     /// kept before stays where it is, so there is always one to go back to.
     private static func pack(_ app: URL, name: String) throws -> (part: URL, zip: URL) {

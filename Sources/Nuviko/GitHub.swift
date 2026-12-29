@@ -154,10 +154,21 @@ enum GitHub {
         return release(json, diskImage: diskImage)
     }
 
+    /// Only a release of the family on GitHub itself.
+    static func isDownload(_ url: URL) -> Bool {
+        #if DEBUG
+        // Tests with answers of their own may let a download fail on this Mac.
+        if testAnswers != nil, url.scheme == "https", url.host == "127.0.0.1" { return true }
+        #endif
+        let parts = url.path.split(separator: "/", omittingEmptySubsequences: false)
+        return url.scheme == "https" && url.host?.lowercased() == "github.com" && url.user == nil && url.port == nil
+            && parts.count > 5 && parts[1].lowercased() == "catelixs" && parts[3] == "releases" && parts[4] == "download" && !parts.contains("..")
+    }
+
     private static func release(_ json: [String: Any], diskImage: String, needsDigest: Bool = true) -> Release? {
         guard let tag = json["tag_name"] as? String, json["draft"] as? Bool != true,
               let file = (json["assets"] as? [[String: Any]])?.first(where: { $0["name"] as? String == diskImage }),
-              let url = (file["browser_download_url"] as? String).flatMap(URL.init), url.scheme == "https" else { return nil }
+              let url = (file["browser_download_url"] as? String).flatMap(URL.init), isDownload(url) else { return nil }
         let digest = (file["digest"] as? String).flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
         if needsDigest && digest == nil { return nil }
         return Release(version: tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV ")), download: url, digest: digest ?? "",

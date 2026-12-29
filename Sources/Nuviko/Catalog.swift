@@ -43,7 +43,9 @@ struct CatalogApp: Codable, Identifiable, Equatable {
         // The id is also the name of a file with its picture.
         return isPlain(Substring(self.id)) && parts.count == 2 && parts[0].lowercased() == "catelixs" && isPlain(parts[1])
             && id.hasPrefix("io.github.catelixs.") && isPlain(Substring(id.dropFirst("io.github.catelixs.".count))) && !id.hasPrefix(AppInfo.bundleID.lowercased())
-            && !name.isEmpty && !name.contains("/") && !name.hasPrefix(".")
+            // A name is also a file and a folder: no slash or dot at the start, no invisible letters or look-alikes.
+            && (1...40).contains(name.count) && !name.hasPrefix(".") && !name.hasPrefix(" ") && !name.hasSuffix(" ")
+            && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || " -_.".contains($0)) }
     }
 
     var runsOnThisMac: Bool {

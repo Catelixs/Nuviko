@@ -127,7 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         window?.contentView = nil
         window = nil
         // Without an icon in the menu bar there would be no way to see that it still runs.
-        switch Self.afterClosing(showsIcon: settings.values.showsMenuIcon, isBusy: !hub.activity.isEmpty) {
+        switch Self.afterClosing(showsIcon: settings.values.showsMenuIcon, isBusy: isBusy) {
         case .stay: NSApp.setActivationPolicy(.accessory)
         case .finishFirst:
             finishesFirst = true
@@ -144,11 +144,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// The window is closed and Nuviko only finishes its work; meanwhile its icon is in the menu bar.
     private var finishesFirst = false
 
+    /// An app that is being installed or removed, or Nuviko that updates itself.
+    private var isBusy: Bool { !hub.activity.isEmpty || Updates.shared.state == .installing }
+
     private func quitWhenDone() {
-        guard finishesFirst, hub.activity.isEmpty else { return }
+        guard finishesFirst, !isBusy else { return }
         // A moment later: the next app of "Update all" may begin, and an updated app is still being opened again.
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-            guard let self, self.finishesFirst, self.hub.activity.isEmpty else { return }
+            guard let self, self.finishesFirst, !self.isBusy else { return }
             if self.settings.values.showsMenuIcon { self.finishesFirst = false } else { NSApp.terminate(nil) }
         }
     }

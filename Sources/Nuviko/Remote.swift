@@ -68,6 +68,18 @@ import SwiftUI
         case "restore": if let app = app(1) { await hub.restorePrevious(app) }
         case "remove": if let app = app(1) { await hub.remove(app, withSettings: words.count > 2) }
         case "close": NSApp.windows.first { $0.isVisible && $0.styleMask.contains(.closable) }?.close()
+        case "open": (NSApp.delegate as? AppDelegate)?.openWindow()
+        case "windows":
+            // Stress test: the window opened and closed again and again.
+            for _ in 0..<(Int(words.last ?? "") ?? 20) {
+                (NSApp.delegate as? AppDelegate)?.openWindow()
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                NSApp.windows.first { $0.isVisible && $0.styleMask.contains(.closable) }?.close()
+            }
+            Log.info(.app, "Remote: windows done")
+        case "many":
+            // The same command many times at once: `many 10 install curviko`.
+            await withTaskGroup(of: Void.self) { group in for _ in 0..<(Int(words[1]) ?? 10) { group.addTask { await run(Array(words.dropFirst(2))) } } }
         case "size":
             guard words.count > 2, let wide = Double(words[1]), let high = Double(words[2]) else { return }
             NSApp.windows.first { $0.isVisible && $0.styleMask.contains(.closable) }?.setContentSize(NSSize(width: wide, height: high))

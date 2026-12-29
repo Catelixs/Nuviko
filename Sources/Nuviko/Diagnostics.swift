@@ -234,6 +234,7 @@ enum Diagnostics {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.plainText]
         let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
         day.dateFormat = "yyyy-MM-dd-HHmm"
         panel.nameFieldStringValue = "Nuviko-\(app?.name ?? "diagnose")-\(day.string(from: Date())).txt"
         guard panel.runModal() == .OK, let url = panel.url else { return }

@@ -372,6 +372,9 @@ final class AppSettings: ObservableObject {
     static func keepBroken(_ file: URL) {
         let copy = file.deletingLastPathComponent().appendingPathComponent(file.deletingPathExtension().lastPathComponent + " (damaged).json")
         try? FileManager.default.removeItem(at: copy)
+        // A folder in its place would block every next save.
+        var isFolder: ObjCBool = false
+        if FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder), isFolder.boolValue { try? FileManager.default.moveItem(at: file, to: copy); return }
         try? FileManager.default.copyItem(at: file, to: copy)
     }
     private let file = AppInfo.support.appendingPathComponent("settings.json")

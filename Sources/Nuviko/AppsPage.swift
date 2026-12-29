@@ -141,9 +141,10 @@ struct UpdateSummary: View {
         HStack(spacing: 14) {
             let none = updates.isEmpty && nuviko.available == nil
             // With no apps yet a green check would say "all done" while nothing has started: point to the library instead.
-            let empty = none && hub.installed.isEmpty
-            Image(systemName: !online.isOnline ? "wifi.slash" : empty ? "square.grid.2x2.fill" : none ? "checkmark.seal.fill" : "arrow.down.circle.fill")
-                .font(.system(size: 30)).foregroundColor(!online.isOnline ? .orange : empty ? style.accentColor : none ? .green : style.accentColor)
+            let unknown = none && hub.lastCheckFailed
+            let empty = none && hub.installed.isEmpty && !unknown
+            Image(systemName: !online.isOnline ? "wifi.slash" : unknown ? "exclamationmark.triangle.fill" : empty ? "square.grid.2x2.fill" : none ? "checkmark.seal.fill" : "arrow.down.circle.fill")
+                .font(.system(size: 30)).foregroundColor(!online.isOnline || unknown ? .orange : empty ? style.accentColor : none ? .green : style.accentColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(headline(updates)).font(.system(size: 16, weight: .semibold))
                 Text(online.isOnline ? detail : L("Installing and updating work again once you are online. Your apps work as usual."))

@@ -80,13 +80,13 @@ enum Recovery {
 
     /// Files wait here until Nuviko starts again, so nothing that runs now writes over them.
     static var staging: URL { AppInfo.support.appendingPathComponent("Restore") }
+    private static var part: URL { AppInfo.support.appendingPathComponent("Restore.part") }
 
     /// Puts it back: the key and the token at once, the files at the next start. Everything or nothing: when a step does
     /// not work (a full disk), the key that is here stays and no half restore waits for the next start.
     static func restore(_ contents: Contents) throws {
         let files = FileManager.default
         // Complete first, next to the place where the next start looks.
-        let part = AppInfo.support.appendingPathComponent("Restore.part")
         try? files.removeItem(at: part)
         do {
             try files.createDirectory(at: part, withIntermediateDirectories: true)
@@ -128,6 +128,8 @@ enum Recovery {
 
     /// At the start, before anything reads its file: a restored recovery file, and once the data of the old Nuviko.
     static func prepare() {
+        // A restore that was stopped halfway never counts.
+        try? FileManager.default.removeItem(at: part)
         applyStaged()
         adoptDevFolder()
     }
@@ -168,6 +170,7 @@ enum Recovery {
 
     private static var stamp: String {
         let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd HH.mm"
         return format.string(from: Date())
     }

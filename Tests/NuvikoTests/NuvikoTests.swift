@@ -625,6 +625,11 @@ struct NuvikoTests {
         try Data("{broken again".utf8).write(to: file)
         AppSettings.keepBroken(file)
         #expect(try String(contentsOf: copy, encoding: .utf8) == "{broken again")
+        // A folder with that name goes aside, or nothing could ever be saved.
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        AppSettings.keepBroken(file)
+        #expect(!FileManager.default.fileExists(atPath: file.path) && FileManager.default.fileExists(atPath: copy.path))
     }
 
     /// A small signed Curviko, as in an Applications folder.
@@ -637,6 +642,24 @@ struct NuvikoTests {
         info.write(to: contents.appendingPathComponent("Info.plist"), atomically: true)
         try Installer.run("/usr/bin/codesign", ["--force", "--sign", "-", bundle.path])
         return bundle
+    }
+
+    /// Stopped halfway (a crash, the power): no half files stay, and a kept version that was put aside comes back.
+    @Test func leftoversAreTidiedAtTheStart() throws {
+        let files = FileManager.default, folder = Installer.previousVersions
+        try? files.removeItem(at: folder)
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: folder) }
+        for name in ["Curviko 1.0.zip.restoring", "Curviko 2.0.zip.part", "Widiko 0.2.0.zip"] { try Data(name.utf8).write(to: folder.appendingPathComponent(name)) }
+        Installer.tidy()
+        #expect(try files.contentsOfDirectory(atPath: folder.path).sorted() == ["Curviko 1.0.zip", "Widiko 0.2.0.zip"])
+    }
+
+    /// Opened straight from the download macOS shows a hidden path: that is no reason to eject the disk Nuviko runs from.
+    @Test func aCopyFromTheDownloadIsRecognised() {
+        #expect(AppInfo.isDownload("/Volumes/Nuviko/Nuviko.app"))
+        #expect(AppInfo.isDownload("/private/var/folders/ab/cd/T/AppTranslocation/1234/d/Nuviko.app"))
+        #expect(!AppInfo.isDownload("/Applications/Nuviko.app"))
     }
 
     /// B-11: "Try again" after an older version did not work tries that version again, not the newest one.
@@ -682,6 +705,21 @@ struct NuvikoTests {
             #expect(!CatalogApp.isPicture(URL(string: link)!), "\(link)")
         }
         #expect(CatalogApp.isPicture(URL(string: "https://raw.githubusercontent.com/catelixs/Velieko/main/a.png")!))
+    }
+
+    /// A download only comes from a release of the family, and a new app cannot look like another one with invisible letters.
+    @Test func downloadsAndNamesOnlyFromTheFamily() {
+        let good = "https://github.com/catelixs/Curviko/releases/download/v1.4.0/Curviko.dmg"
+        #expect(GitHub.isDownload(URL(string: good)!))
+        for bad in ["http://github.com/catelixs/Curviko/releases/download/v1/a.dmg", "https://github.com.evil.example/catelixs/Curviko/releases/download/v1/a.dmg",
+                    "https://catelixs@evil.example/catelixs/Curviko/releases/download/v1/a.dmg", "https://github.com/someone/Curviko/releases/download/v1/a.dmg",
+                    "https://github.com:8443/catelixs/Curviko/releases/download/v1/a.dmg", "https://github.com/catelixs/../evil/releases/download/v1/a.dmg",
+                    "https://github.com/catelixs/%2e%2e/releases/download/v1/a.dmg", "https://github.com/catelixs/Curviko/raw/main/a.dmg", "file:///tmp/a.dmg"] {
+            #expect(!GitHub.isDownload(URL(string: bad)!), "\(bad)")
+        }
+        for name in ["Curviko\u{200b}", "Сurviko", "Curviko ", "Cur\u{0}viko", "Cur\nviko", "", ".New", "a/b", String(repeating: "a", count: 300)] {
+            #expect(!entry("new", repository: "catelixs/New", bundleID: "io.github.catelixs.new", name: name).isTrusted, "\(name.debugDescription)")
+        }
     }
 
     /// B-7: a style for a closed app is still there after Nuviko started again, and only a known one.

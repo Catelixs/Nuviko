@@ -136,6 +136,7 @@ final class Hub: ObservableObject {
     private init() {}
 
     func start() {
+        Installer.tidy()
         scan()
         let workspace = NSWorkspace.shared.notificationCenter
         // Apps that were installed, moved or removed by hand.
