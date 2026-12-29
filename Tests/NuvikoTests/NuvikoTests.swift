@@ -646,6 +646,17 @@ struct NuvikoTests {
         #expect(!files.fileExists(atPath: home.appendingPathComponent("waiting-styles.json").path))
     }
 
+    /// An app with an icon of its own (from Ikooniko) is still the real app; a changed one is not, icon or no icon.
+    @Test func anIconOfYourOwnDoesNotMakeAnAppFake() throws {
+        let app = try fakeCurviko("1.0", in: work.appendingPathComponent("icon", isDirectory: true))
+        try Data("icon".utf8).write(to: app.appendingPathComponent("Icon\r"))
+        try Installer.run("/usr/bin/xattr", ["-wx", "com.apple.FinderInfo", String(repeating: "00", count: 8) + "0400" + String(repeating: "00", count: 22), app.path])
+        #expect((try? Installer.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])) == nil)
+        #expect(Installer.isIntact(app) && Hub.isGenuine(app, bundleID: "io.github.catelixs.curviko"))
+        try Data("changed".utf8).write(to: app.appendingPathComponent("Contents/extra"))
+        #expect(!Installer.isIntact(app))
+    }
+
     /// A small signed Curviko, as in an Applications folder.
     private func fakeCurviko(_ version: String, in folder: URL) throws -> URL {
         let bundle = folder.appendingPathComponent("Curviko.app"), contents = bundle.appendingPathComponent("Contents", isDirectory: true)

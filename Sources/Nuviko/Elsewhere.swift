@@ -100,7 +100,7 @@ extension Hub {
               values.isSymbolicLink != true, values.isDirectory == true,
               NSDictionary(contentsOf: copy.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String == bundleID
         else { return false }
-        return (try? Installer.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", copy.path])) != nil
+        return Installer.isIntact(copy)
     }
 
     func showElsewhere(_ app: CatalogApp) {

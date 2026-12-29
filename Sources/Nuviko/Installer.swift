@@ -176,6 +176,20 @@ enum Installer {
         return current
     }
 
+    /// The signature still fits everything in the app. An icon of your own (Finder or Ikooniko) leaves a mark on the app that
+    /// the strict check refuses; then a copy without such marks tells whether the app itself is untouched.
+    static func isIntact(_ app: URL) -> Bool {
+        func check(_ place: URL) -> Bool { (try? run("/usr/bin/codesign", ["--verify", "--deep", "--strict", place.path])) != nil }
+        if check(app) { return true }
+        guard (try? app.resourceValues(forKeys: [.customIconKey]))?.customIcon != nil || FileManager.default.fileExists(atPath: app.appendingPathComponent("Icon\r").path) else { return false }
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("Nuviko-check-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: work) }
+        let copy = work.appendingPathComponent(app.lastPathComponent)
+        guard (try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)) != nil,
+              (try? run("/usr/bin/ditto", ["--noextattr", "--norsrc", app.path, copy.path])) != nil else { return false }
+        return check(copy)
+    }
+
     static func identifier(of app: URL) -> String? { Bundle(url: app)?.bundleIdentifier ?? info(app)?["CFBundleIdentifier"] as? String }
     static func version(of app: URL) -> String? { info(app)?["CFBundleShortVersionString"] as? String }
     private static func info(_ app: URL) -> NSDictionary? { NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) }

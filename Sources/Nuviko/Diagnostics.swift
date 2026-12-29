@@ -180,7 +180,7 @@ enum Diagnostics {
         let facts = facts(app, at: url)
         let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path
         let inApplications = url.path.hasPrefix("/Applications/") || url.path.hasPrefix(home + "/")
-        let signed = output("/usr/bin/codesign", ["--verify", "--deep", "--strict", url.path], errors: true) != nil
+        let signed = Installer.isIntact(url)
         let runs = facts.architectures.contains(machineArchitecture)
         var checks = [
             Check(title: L("In an Applications folder"), passed: inApplications, detail: Log.mask(url.path)),
