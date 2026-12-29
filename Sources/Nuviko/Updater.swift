@@ -103,7 +103,7 @@ final class Updates: ObservableObject {
 
     func install(_ release: Updater.Release) {
         guard state != .installing else { return }
-        guard Updater.canInstall else { NSWorkspace.shared.open(AppInfo.releasesPage); return }
+        guard Updater.canInstall else { openReleases(); return }
         state = .installing
         part = 0
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -137,12 +137,15 @@ final class Updates: ObservableObject {
         }
     }
 
+    /// A test never opens the browser.
+    private func openReleases() { if !AppInfo.isTest { NSWorkspace.shared.open(AppInfo.releasesPage) } }
+
     @MainActor private func installed(_ release: Updater.Release, _ worked: Bool) {
         part = nil
         guard worked else {
             state = .available(release)
             Hub.shared.message = L("The update did not work; you can download it yourself.")
-            NSWorkspace.shared.open(AppInfo.releasesPage)
+            openReleases()
             return
         }
         if !AppInfo.isTest { Updater.reopenAfterQuit(withWindow: NSApp.activationPolicy() == .regular) }

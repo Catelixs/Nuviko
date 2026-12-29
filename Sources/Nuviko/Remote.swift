@@ -80,6 +80,12 @@ import SwiftUI
         case "many":
             // The same command many times at once: `many 10 install curviko`.
             await withTaskGroup(of: Void.self) { group in for _ in 0..<(Int(words[1]) ?? 10) { group.addTask { await run(Array(words.dropFirst(2))) } } }
+        case "picture":
+            // The window as a picture, also while the screen is locked: `picture /path/file.png`.
+            guard words.count > 1, let view = NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.closable) })?.contentView,
+                  let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+            view.cacheDisplay(in: view.bounds, to: image)
+            try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
         case "size":
             guard words.count > 2, let wide = Double(words[1]), let high = Double(words[2]) else { return }
             NSApp.windows.first { $0.isVisible && $0.styleMask.contains(.closable) }?.setContentSize(NSSize(width: wide, height: high))

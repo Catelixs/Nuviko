@@ -130,8 +130,18 @@ enum Recovery {
     static func prepare() {
         // A restore that was stopped halfway never counts.
         try? FileManager.default.removeItem(at: part)
+        moveFoldersAside(in: AppInfo.support)
         applyStaged()
         adoptDevFolder()
+    }
+
+    /// A folder with the name of one of Nuviko's files would block every save of it, without a word: it goes aside.
+    static func moveFoldersAside(in home: URL) {
+        for name in files + ["log.json", "catalog.json", "github-cache.json", "waiting-styles.json", "access.json"] {
+            var isFolder: ObjCBool = false
+            let file = home.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder), isFolder.boolValue { AppSettings.keepBroken(file) }
+        }
     }
 
     /// There used to be a separate Nuviko with its own folder. What only it had comes along, once; nothing is overwritten.

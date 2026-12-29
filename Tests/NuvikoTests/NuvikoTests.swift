@@ -632,6 +632,20 @@ struct NuvikoTests {
         #expect(!FileManager.default.fileExists(atPath: file.path) && FileManager.default.fileExists(atPath: copy.path))
     }
 
+    /// A folder called history.json (or any other file of Nuviko) blocked every save of it in silence.
+    @Test func foldersInPlaceOfFilesGoAside() throws {
+        let home = work.appendingPathComponent("folders", isDirectory: true), files = FileManager.default
+        for name in Recovery.files + ["log.json", "waiting-styles.json"] {
+            try files.createDirectory(at: home.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        try files.removeItem(at: home.appendingPathComponent("links.json"))
+        try Data("{}".utf8).write(to: home.appendingPathComponent("links.json"))
+        Recovery.moveFoldersAside(in: home)
+        #expect(files.fileExists(atPath: home.appendingPathComponent("links.json").path))
+        #expect(!files.fileExists(atPath: home.appendingPathComponent("history.json").path) && files.fileExists(atPath: home.appendingPathComponent("history (damaged).json").path))
+        #expect(!files.fileExists(atPath: home.appendingPathComponent("waiting-styles.json").path))
+    }
+
     /// A small signed Curviko, as in an Applications folder.
     private func fakeCurviko(_ version: String, in folder: URL) throws -> URL {
         let bundle = folder.appendingPathComponent("Curviko.app"), contents = bundle.appendingPathComponent("Contents", isDirectory: true)
