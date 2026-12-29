@@ -31,13 +31,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         .receive(on: DispatchQueue.main).sink { [weak self] new in
             self?.window?.appearance = new.uiAppearance.appearance
             self?.makeMainMenu()
-            self?.showStatusItem(new.showsMenuIcon)
+            self?.showStatusItem(new.showsMenuIcon || self?.finishesFirst == true)
             // The setting itself is in values already; showUpdateCount reads it after this change.
             DispatchQueue.main.async { self?.showUpdateCount() }
         }.store(in: &subscriptions)
         // The menu bar shows how many updates there are.
         hub.objectWillChange.merge(with: Updates.shared.objectWillChange).receive(on: DispatchQueue.main).sink { [weak self] _ in
-            DispatchQueue.main.async { self?.showUpdateCount() }
+            DispatchQueue.main.async { self?.showUpdateCount(); self?.quitWhenDone() }
         }.store(in: &subscriptions)
         keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, let window = self.window, event.window === window, window.attachedSheet == nil, !(window.firstResponder is NSText) else { return event }
@@ -112,6 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             new.setFrameAutosaveName("Main")
             window = new
         }
+        finishesFirst = false
+        showStatusItem(settings.values.showsMenuIcon)
         hub.scan()
         // In the Dock and with a menu bar as long as the window is open.
         NSApp.setActivationPolicy(.regular)
@@ -125,7 +127,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         window?.contentView = nil
         window = nil
         // Without an icon in the menu bar there would be no way to see that it still runs.
-        if settings.values.showsMenuIcon || !hub.activity.isEmpty { NSApp.setActivationPolicy(.accessory) } else { NSApp.terminate(nil) }
+        switch Self.afterClosing(showsIcon: settings.values.showsMenuIcon, isBusy: !hub.activity.isEmpty) {
+        case .stay: NSApp.setActivationPolicy(.accessory)
+        case .finishFirst:
+            finishesFirst = true
+            showStatusItem(true)
+            NSApp.setActivationPolicy(.accessory)
+        case .quit: NSApp.terminate(nil)
+        }
+    }
+
+    enum AfterClosing { case stay, finishFirst, quit }
+    /// Without the menu bar icon, closing the window quits; an app that is being installed is finished first.
+    static func afterClosing(showsIcon: Bool, isBusy: Bool) -> AfterClosing { showsIcon ? .stay : isBusy ? .finishFirst : .quit }
+
+    /// The window is closed and Nuviko only finishes its work; meanwhile its icon is in the menu bar.
+    private var finishesFirst = false
+
+    private func quitWhenDone() {
+        guard finishesFirst, hub.activity.isEmpty else { return }
+        // A moment later: the next app of "Update all" may begin, and an updated app is still being opened again.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, self.finishesFirst, self.hub.activity.isEmpty else { return }
+            if self.settings.values.showsMenuIcon { self.finishesFirst = false } else { NSApp.terminate(nil) }
+        }
     }
 
     // MARK: Menu bar

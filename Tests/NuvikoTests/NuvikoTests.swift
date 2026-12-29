@@ -627,27 +627,121 @@ struct NuvikoTests {
         #expect(try String(contentsOf: copy, encoding: .utf8) == "{broken again")
     }
 
+    /// A small signed Curviko, as in an Applications folder.
+    private func fakeCurviko(_ version: String, in folder: URL) throws -> URL {
+        let bundle = folder.appendingPathComponent("Curviko.app"), contents = bundle.appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: contents.appendingPathComponent("MacOS/Curviko"))
+        let info: NSDictionary = ["CFBundleIdentifier": "io.github.catelixs.curviko", "CFBundleShortVersionString": version,
+                                  "CFBundleExecutable": "Curviko", "CFBundlePackageType": "APPL", "CFBundleName": "Curviko"]
+        info.write(to: contents.appendingPathComponent("Info.plist"), atomically: true)
+        try Installer.run("/usr/bin/codesign", ["--force", "--sign", "-", bundle.path])
+        return bundle
+    }
+
+    /// B-11: "Try again" after an older version did not work tries that version again, not the newest one.
+    @MainActor @Test func tryAgainKeepsTheChosenVersion() async throws {
+        let current = try fakeCurviko("1.6.0", in: work.appendingPathComponent("Applications", isDirectory: true))
+        LSRegisterURL(current as CFURL, true)
+        let hub = Hub.shared
+        hub.scan()
+        let curviko = try #require(hub.apps.first { $0.id == "curviko" })
+        try #require(hub.installed["curviko"] != nil && NuvikoOnline.shared.isOnline)
+        // Without a fingerprint it stops before anything is downloaded.
+        let older = GitHub.Release(version: "1.5.2", download: URL(string: "https://github.com/catelixs/Curviko/releases/download/v1.5.2/Curviko.dmg")!,
+                                   digest: "", date: nil, notes: "", page: nil, downloads: 0)
+        let lines = hub.history.count
+        await hub.install(curviko, version: older)
+        #expect(hub.failures["curviko"] != nil)
+        await hub.tryAgain(curviko)
+        #expect(hub.history.count == lines + 2)
+        #expect(hub.history.first?.to == "1.5.2" && hub.history.first?.succeeded == false)
+    }
+
+    /// B-8: with answers of before, but none now, Nuviko does not say that everything is up to date.
+    @MainActor @Test func noAnswerIsNotUpToDate() async throws {
+        let answers = try scratch(), folder = answers.appendingPathComponent("repos/catelixs/Curviko/releases", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try answer().write(to: folder.appendingPathComponent("latest.json"))
+        setenv("NUVIKO_GITHUB", answers.path, 1)
+        defer { unsetenv("NUVIKO_GITHUB") }
+        let hub = Hub.shared
+        await hub.check(quietly: true)
+        #expect(hub.releases["curviko"]?.version == "1.4.0" && !hub.lastCheckFailed)
+        try Data().write(to: folder.appendingPathComponent("latest.fail"))
+        await hub.check(quietly: true)
+        #expect(hub.releases["curviko"]?.version == "1.4.0" && hub.lastCheckFailed)
+    }
+
+    /// B-5 and B-6: the id is a file name, and only GitHub's own address may give pictures.
+    @Test func theListCannotPointOutsideNuvikosFolder() {
+        for id in ["../../evil", "a/b", "..", "", "x\u{0}y"] {
+            #expect(!entry(id, repository: "catelixs/New", bundleID: "io.github.catelixs.new", name: "New").isTrusted, "\(id)")
+        }
+        for link in ["https://evilgithubusercontent.com/a.png", "http://raw.githubusercontent.com/a.png", "https://githubusercontent.com.example.org/a.png"] {
+            #expect(!CatalogApp.isPicture(URL(string: link)!), "\(link)")
+        }
+        #expect(CatalogApp.isPicture(URL(string: "https://raw.githubusercontent.com/catelixs/Velieko/main/a.png")!))
+    }
+
+    /// B-7: a style for a closed app is still there after Nuviko started again, and only a known one.
+    @Test func aWaitingStyleSurvivesARestart() throws {
+        let file = AppInfo.support.appendingPathComponent("waiting-styles.json"), id = "io.github.catelixs.curviko"
+        defer { try? FileManager.default.removeItem(at: file) }
+        Links().wait(.space, for: id)
+        #expect(Links().waiting == [id: "space"])
+        Links().wait(nil, for: id)
+        #expect(Links().waiting.isEmpty && !FileManager.default.fileExists(atPath: file.path))
+        try Data(#"{"a":"space","b":"rm -rf"}"#.utf8).write(to: file)
+        #expect(Links().waiting == ["a": "space"])
+    }
+
+    /// B-4: without an icon in the menu bar Nuviko never goes on unseen: it finishes and quits.
+    @Test func closingTheWindowNeverLeavesAnInvisibleNuviko() {
+        #expect(AppDelegate.afterClosing(showsIcon: true, isBusy: true) == .stay)
+        #expect(AppDelegate.afterClosing(showsIcon: true, isBusy: false) == .stay)
+        #expect(AppDelegate.afterClosing(showsIcon: false, isBusy: true) == .finishFirst)
+        #expect(AppDelegate.afterClosing(showsIcon: false, isBusy: false) == .quit)
+    }
+
+    /// B-12: another project folder shows right away, also just after a refresh.
+    @MainActor @Test func anotherProjectFolderShowsRightAway() async throws {
+        func folder(_ version: String) throws -> URL {
+            let folder = try scratch(), scripts = folder.appendingPathComponent("Curviko/Scripts", isDirectory: true)
+            try FileManager.default.createDirectory(at: scripts, withIntermediateDirectories: true)
+            try Data("VERSION=\"\(version)\"\nio.github.catelixs.curviko".utf8).write(to: scripts.appendingPathComponent("build-app.sh"))
+            return folder
+        }
+        let projects = Projects.shared, before = AppSettings.shared.values.projectsFolder
+        defer { AppSettings.shared.change { $0.projectsFolder = before } }
+        for version in ["1.0", "2.0"] {
+            let path = try folder(version).path
+            AppSettings.shared.change { $0.projectsFolder = path }
+            await projects.look()
+            #expect(projects.local["curviko"]?.version == version)
+        }
+    }
+
+    /// B-13: after an update the icon is read again, only for that app.
+    @Test func anUpdatedAppGetsItsNewIcon() throws {
+        let app = try fakeCurviko("1.0", in: try scratch()), curviko = Catalog.builtIn[1], other = Catalog.builtIn[0]
+        let icon = AppIcons.image(curviko, installed: app), kept = AppIcons.image(other, installed: app)
+        #expect(icon != nil && AppIcons.image(curviko, installed: app) === icon)
+        AppIcons.forget("curviko")
+        #expect(AppIcons.image(curviko, installed: app) !== icon)
+        #expect(AppIcons.image(other, installed: app) === kept)
+    }
+
     /// "Put it back" pressed 10 times at once: one swap, one line in the history, the app is the kept version, and the
     /// version it had is kept in its place.
     @MainActor @Test func puttingBackTenTimesAtOnceSwapsOnce() async throws {
-        func app(_ version: String, in folder: URL) throws -> URL {
-            let bundle = folder.appendingPathComponent("Curviko.app")
-            let contents = bundle.appendingPathComponent("Contents", isDirectory: true)
-            try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: contents.appendingPathComponent("MacOS/Curviko"))
-            let info: NSDictionary = ["CFBundleIdentifier": "io.github.catelixs.curviko", "CFBundleShortVersionString": version,
-                                      "CFBundleExecutable": "Curviko", "CFBundlePackageType": "APPL", "CFBundleName": "Curviko"]
-            info.write(to: contents.appendingPathComponent("Info.plist"), atomically: true)
-            try Installer.run("/usr/bin/codesign", ["--force", "--sign", "-", bundle.path])
-            return bundle
-        }
         let applications = work.appendingPathComponent("Applications", isDirectory: true)
-        let current = try app("1.6.0", in: applications)
+        let current = try fakeCurviko("1.6.0", in: applications)
         LSRegisterURL(current as CFURL, true)
         try? FileManager.default.removeItem(at: Installer.previousVersions)
         try FileManager.default.createDirectory(at: Installer.previousVersions, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: Installer.previousVersions) }
-        let old = try app("1.5.2", in: try scratch())
+        let old = try fakeCurviko("1.5.2", in: try scratch())
         try Installer.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", old.path, Installer.previousVersions.appendingPathComponent("Curviko 1.5.2.zip").path])
 
         let hub = Hub.shared

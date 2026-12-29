@@ -33,8 +33,8 @@ final class Projects: ObservableObject {
         if problem == nil, !raw.isEmpty, let last = lastRefresh, Date().timeIntervalSince(last) < Hub.coolDown, Date() >= last { return }
         isLoading = true
         problem = nil
-        let apps = Hub.shared.apps, folder = folder
-        async let found = Task.detached(priority: .utility) { folder.map { Self.scan($0, apps: apps) } ?? [:] }.value
+        let apps = Hub.shared.apps
+        async let scanned: Void = look()
         var fresh: [String: GitHub.Stats] = [:]
         await withTaskGroup(of: (String, GitHub.Stats?, GitHub.Problem?).self) { group in
             for app in apps {
@@ -56,8 +56,16 @@ final class Projects: ObservableObject {
         DownloadHistory.shared.record(fresh.mapValues(\.downloads))
         GoingBack.shared.record(stats)
         TrafficHistory.shared.record(fresh.compactMapValues(\.traffic))
-        local = await found
+        await scanned
         isLoading = false
+    }
+
+    /// Looks in the project folder; without GitHub, so it may always be done again.
+    @MainActor func look() async {
+        let apps = Hub.shared.apps, folder = folder
+        let found = await Task.detached(priority: .utility) { folder.map { Self.scan($0, apps: apps) } ?? [:] }.value
+        // Another folder was chosen meanwhile: that one has its own look.
+        if folder == self.folder { local = found }
     }
 
     /// Looks one level deep for folders with Scripts/build-app.sh that builds one of the apps.
@@ -104,7 +112,7 @@ final class Projects: ObservableObject {
         panel.message = L("Choose the folder with the projects of your apps")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         AppSettings.shared.change { $0.projectsFolder = url.path }
-        Task { await refresh() }
+        Task { await look(); await refresh() }
     }
 }
 

@@ -172,8 +172,9 @@ struct UpdateSummary: View {
     private func headline(_ updates: [CatalogApp]) -> String {
         if hub.lastCheck == nil && hub.isChecking { return L("Looking for new versions…") }
         if !online.isOnline { return L("You are offline") }
-        if hub.isOffline { return L("GitHub could not be reached") }
         if updates.isEmpty, nuviko.available != nil { return L("A new version of %@", "Nuviko") }
+        // Without an answer there may be updates we do not know of.
+        if updates.isEmpty, hub.lastCheckFailed { return L("GitHub could not be reached") }
         switch updates.count {
         case 0: return hub.installed.isEmpty ? L("Choose an app to begin") : L("All your apps are up to date")
         case 1: return L("A new version of %@", updates[0].name)
@@ -402,7 +403,7 @@ struct FailureLine: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
             Text(text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            Button(L("Try again")) { Task { await hub.install(app) } }.controlSize(.small).disabled(hub.activity[app.id] != nil)
+            Button(L("Try again")) { Task { await hub.tryAgain(app) } }.controlSize(.small).disabled(hub.activity[app.id] != nil)
         }
     }
 }

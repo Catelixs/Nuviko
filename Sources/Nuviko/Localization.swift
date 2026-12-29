@@ -500,6 +500,7 @@ enum Translations {
         "Take over": "Neem over",
         "The disk image does not contain the right app.": "De schijfkopie bevat niet de juiste app.",
         "The download did not work. Are you online?": "Het downloaden lukte niet. Ben je online?",
+        "This copy of %@ is not the real app or is damaged, so Nuviko leaves it alone. You can put it in the Trash yourself.": "Deze kopie van %@ is niet de echte app of is beschadigd, dus Nuviko laat hem staan. Je kunt hem zelf in de prullenmand zetten.",
         "The version you have now could not be kept, so nothing was changed. Is your disk full?": "De versie die je nu hebt kon niet worden bewaard, dus er is niets veranderd. Is je schijf vol?",
         "Not everything from the recovery file could be put back. Is your disk full? Nuviko tries again the next time it starts.": "Niet alles uit het herstelbestand kon worden teruggezet. Is je schijf vol? Nuviko probeert het opnieuw als het weer start.",
         "The download was damaged. Try again.": "De download was beschadigd. Probeer het opnieuw.",

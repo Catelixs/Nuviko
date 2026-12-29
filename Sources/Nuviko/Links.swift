@@ -27,13 +27,17 @@ final class Links: ObservableObject {
 
     /// By bundle ID; kept, so Nuviko also knows what an app can do while it is closed.
     @Published private(set) var links: [String: Link]
-    /// A style for apps that were closed; they get it as soon as they say hello.
+    /// A style for apps that were closed; they get it as soon as they say hello, also after Nuviko started again.
     @Published private(set) var waiting: [String: String] = [:]
     private var subscriptions = Set<AnyCancellable>()
     private var file: URL { AppInfo.support.appendingPathComponent("links.json") }
 
-    private init() {
+    private var waitingFile: URL { AppInfo.support.appendingPathComponent("waiting-styles.json") }
+
+    /// Only for the tests; everything else uses `shared`.
+    init() {
         links = (try? JSONDecoder().decode([String: Link].self, from: Data(contentsOf: AppInfo.support.appendingPathComponent("links.json")))) ?? [:]
+        waiting = ((try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: waitingFile))) ?? [:]).filter { UITheme(rawValue: $0.value) != nil }
     }
 
     func start() {
@@ -97,7 +101,7 @@ final class Links: ObservableObject {
         }
         links[id] = link
         save()
-        if let theme = waiting.removeValue(forKey: id), theme != link.theme, link.can("style") { send(theme, to: id) }
+        if let theme = waiting[id] { wait(nil, for: id); if theme != link.theme, link.can("style") { send(theme, to: id) } }
     }
 
     // MARK: - For the window
@@ -150,9 +154,20 @@ final class Links: ObservableObject {
     /// Gives every app that can take it the same window theme. Closed apps get it when they open.
     func applyStyle(_ theme: UITheme) {
         for app in stylable {
-            if Installer.isRunning(app.bundleID) { send(theme.rawValue, to: app.bundleID) } else { waiting[app.bundleID] = theme.rawValue }
+            let isOpen = Installer.isRunning(app.bundleID)
+            if isOpen { send(theme.rawValue, to: app.bundleID) }
+            wait(isOpen ? nil : theme, for: app.bundleID)
         }
         Log.info(.integration, "Style \(theme.rawValue) for " + stylable.map(\.name).joined(separator: ", "))
+    }
+
+    /// Remembers a style for an app that is closed; nil forgets it.
+    func wait(_ theme: UITheme?, for id: String) {
+        guard waiting[id] != theme?.rawValue else { return }
+        waiting[id] = theme?.rawValue
+        if waiting.isEmpty { try? FileManager.default.removeItem(at: waitingFile); return }
+        try? FileManager.default.createDirectory(at: AppInfo.support, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(waiting).write(to: waitingFile, options: .atomic)
     }
 
     private func send(_ theme: String, to id: String) {
@@ -162,7 +177,7 @@ final class Links: ObservableObject {
     /// Forgets what an app said, as if it never answered.
     func reset(_ app: CatalogApp) {
         links[app.bundleID] = nil
-        waiting[app.bundleID] = nil
+        wait(nil, for: app.bundleID)
         save()
         Log.info(.integration, "Connection reset", app: app.id)
         askAll()

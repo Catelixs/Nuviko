@@ -40,7 +40,8 @@ struct CatalogApp: Codable, Identifiable, Equatable {
         let parts = repository.split(separator: "/", omittingEmptySubsequences: false), id = bundleID.lowercased()
         // Plain names only: no "..", no "?" or "#" that would change the address on GitHub. Bundle IDs count in any letters, as macOS does.
         func isPlain(_ text: Substring) -> Bool { !text.isEmpty && text != "." && text != ".." && text.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) } }
-        return parts.count == 2 && parts[0].lowercased() == "catelixs" && isPlain(parts[1])
+        // The id is also the name of a file with its picture.
+        return isPlain(Substring(self.id)) && parts.count == 2 && parts[0].lowercased() == "catelixs" && isPlain(parts[1])
             && id.hasPrefix("io.github.catelixs.") && isPlain(Substring(id.dropFirst("io.github.catelixs.".count))) && !id.hasPrefix(AppInfo.bundleID.lowercased())
             && !name.isEmpty && !name.contains("/") && !name.hasPrefix(".")
     }
@@ -63,7 +64,12 @@ struct CatalogApp: Codable, Identifiable, Equatable {
     /// The English pictures, for a picture in the own language that does not load (removed or renamed in the app's repository).
     var fallbackScreenshotURLs: [URL] { Self.safe(screenshots["en"] ?? []) }
     private static func safe(_ list: [String]) -> [URL] {
-        list.compactMap(URL.init).filter { $0.scheme == "https" && $0.host?.hasSuffix("githubusercontent.com") == true }
+        list.compactMap(URL.init).filter(isPicture)
+    }
+    /// Only from GitHub itself: "evilgithubusercontent.com" is someone else.
+    static func isPicture(_ link: URL) -> Bool {
+        guard link.scheme == "https", let host = link.host?.lowercased() else { return false }
+        return host == "githubusercontent.com" || host.hasSuffix(".githubusercontent.com")
     }
 
     init(from decoder: Decoder) throws {
@@ -206,10 +212,15 @@ extension Dictionary where Key == String, Value == [String] {
 /// The icon of an app: from the copy on this Mac, from Nuviko itself, or from the list on GitHub.
 enum AppIcons {
     private static var cache: [String: NSImage] = [:]
+    /// The window asks on the main thread, `fetchMissing` in the background.
+    private static let lock = NSLock()
+
+    /// After an update the app may have a new icon.
+    static func forget(_ id: String) { lock.withLock { cache = cache.filter { $0.key != id && !$0.key.hasPrefix(id + "/") } } }
 
     static func image(_ app: CatalogApp, installed: URL?) -> NSImage? {
         let key = app.id + (installed?.path ?? "")
-        if let image = cache[key] { return image }
+        if let image = lock.withLock({ cache[key] }) { return image }
         var image: NSImage?
         if let installed, installed.pathExtension == "app" { image = NSWorkspace.shared.icon(forFile: installed.path) }
         else if let url = bundled(app) {
@@ -217,7 +228,7 @@ enum AppIcons {
         } else if let saved = try? Data(contentsOf: downloaded(app)) {
             image = NSImage(data: saved)
         }
-        if let image { cache[key] = image }
+        if let image { lock.withLock { cache[key] = image } }
         return image
     }
 
@@ -234,7 +245,7 @@ enum AppIcons {
     }
 
     static func clearDownloaded() {
-        cache = [:]
+        lock.withLock { cache = [:] }
         try? FileManager.default.removeItem(at: AppInfo.support.appendingPathComponent("Icons"))
     }
 
@@ -243,7 +254,7 @@ enum AppIcons {
     /// For apps that came from the list on GitHub. Only small pictures, and only from GitHub itself.
     static func fetchMissing(_ apps: [CatalogApp]) async {
         for app in apps where image(app, installed: nil) == nil {
-            guard let link = app.iconURL.flatMap(URL.init), link.scheme == "https", link.host?.hasSuffix("githubusercontent.com") == true,
+            guard let link = app.iconURL.flatMap(URL.init), CatalogApp.isPicture(link),
                   let data = try? await GitHub.fetch(link), data.count < 2_000_000, NSImage(data: data) != nil else { continue }
             try? FileManager.default.createDirectory(at: downloaded(app).deletingLastPathComponent(), withIntermediateDirectories: true)
             try? data.write(to: downloaded(app), options: .atomic)

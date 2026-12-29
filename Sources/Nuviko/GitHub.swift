@@ -76,7 +76,7 @@ enum GitHub {
 
     #if DEBUG
     /// Tests and demos give a folder with answers of their own, such as `repos/catelixs/Curviko/releases/latest.json`.
-    static let testAnswers = ProcessInfo.processInfo.environment["NUVIKO_GITHUB"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+    static var testAnswers: URL? { ProcessInfo.processInfo.environment["NUVIKO_GITHUB"].map { URL(fileURLWithPath: $0, isDirectory: true) } }
     #endif
 
     private static func load() -> [String: Entry] {
@@ -99,6 +99,8 @@ enum GitHub {
     static func fetch(_ url: URL) async throws -> Data? {
         #if DEBUG
         if let testAnswers, url.host == "api.github.com" {
+            // An empty "….fail" next to it: GitHub cannot be reached for this question.
+            if FileManager.default.fileExists(atPath: testAnswers.appendingPathComponent(url.path + ".fail").path) { throw Problem.offline }
             return try? Data(contentsOf: testAnswers.appendingPathComponent(url.path + ".json"))
         }
         #endif

@@ -147,9 +147,9 @@ extension Hub {
         // Gone from the list right away, so a second click does nothing; back when it did not work.
         elsewhere[app.id] = nil
         // Only what really is a copy of the app; it goes to the Trash, so it can come back out.
-        guard NSDictionary(contentsOf: copy.url.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String == app.bundleID,
-              (try? copy.url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true else {
-            Log.warning(.install, "Copy in \(copy.folder) changed; not trashed", app: app.id)
+        guard await Task.detached(priority: .userInitiated, operation: { Self.isGenuine(copy.url, bundleID: app.bundleID) }).value else {
+            message = L("This copy of %@ is not the real app or is damaged, so Nuviko leaves it alone. You can put it in the Trash yourself.", app.name)
+            Log.warning(.install, "Copy in \(copy.folder) is not genuine; not trashed", app: app.id)
             scan()
             return
         }

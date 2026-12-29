@@ -116,17 +116,19 @@ final class Hub: ObservableObject {
     @Published private(set) var activity: [String: Activity] = [:]
     @Published private(set) var isChecking = false
     @Published private(set) var lastCheck: Date?
-    @Published private(set) var isOffline = false
+    /// GitHub could not be asked about one or more apps the last time: what is known may be old.
+    @Published private(set) var lastCheckFailed = false
     @Published var message: String?
     /// What went wrong with an app the last time, in plain words, until it is tried again.
     @Published private(set) var failures: [String: String] = [:]
+    /// What "Try again" does after a failure, when that is not installing the newest version.
+    private enum Retry { case version(GitHub.Release), previous }
+    private var retries: [String: Retry] = [:]
     /// When each app was last opened, as far as macOS and Nuviko know.
     @Published private(set) var lastUsed: [String: Date] = [:]
     @Published private(set) var history: [HistoryEntry] = Hub.loadHistory()
 
     private var subscriptions = Set<AnyCancellable>()
-    /// GitHub could not be asked about one or more apps the last time.
-    private var lastCheckFailed = false
     /// How long an answer of GitHub stays fresh when someone asks again by hand.
     static let coolDown: TimeInterval = 30
     private var timer: Timer?
@@ -197,7 +199,10 @@ final class Hub: ObservableObject {
             installed = found
         }
         let read = found.compactMapValues(Installer.version)
-        if read != versions { versions = read }
+        if read != versions {
+            for id in Set(read.keys).union(versions.keys) where read[id] != versions[id] { AppIcons.forget(id) }
+            versions = read
+        }
         let copies = AppInfo.isDeveloper ? Dictionary(uniqueKeysWithValues: apps.compactMap { app in
             found[app.id] == nil ? Self.workingCopy(app.bundleID).map { (app.id, $0) } : nil
         }) : [:]
@@ -314,7 +319,6 @@ final class Hub: ObservableObject {
         for (id, release) in releases where found[id] == nil && !none.contains(id) { found[id] = release }
         releases = found
         unpublished = none.union(unpublished.intersection(unasked))
-        isOffline = failed && found.isEmpty
         lastCheckFailed = failed
         lastCheck = Date()
         isChecking = false
@@ -330,6 +334,15 @@ final class Hub: ObservableObject {
 
     // MARK: - Doing things
 
+    /// The same thing that went wrong: the older version someone chose, putting back, or otherwise the newest one.
+    @MainActor func tryAgain(_ app: CatalogApp) async {
+        switch retries[app.id] {
+        case .version(let release): await install(app, version: release)
+        case .previous: await restorePrevious(app)
+        case nil: await install(app)
+        }
+    }
+
     /// The newest version, or `chosen`: an older one from the version history.
     @MainActor func install(_ app: CatalogApp, version chosen: GitHub.Release? = nil) async {
         guard activity[app.id] == nil, let release = chosen ?? releases[app.id] else { return }
@@ -343,6 +356,7 @@ final class Hub: ObservableObject {
         if existing != nil, let old, old == release.version { Log.debug(.install, "Already at \(old); nothing to do", app: app.id); return }
         let wasOpen = existing.map { Installer.isRunning(app.bundleID, at: $0) } ?? false
         failures[app.id] = nil
+        retries[app.id] = chosen.map(Retry.version)
         let category: Log.Category = existing == nil ? .install : .update
         Log.info(category, existing == nil ? "Install \(release.version) started" : "Update \(old ?? "?") → \(release.version) started", app: app.id)
         if existing != nil && wasOpen {
@@ -429,6 +443,7 @@ final class Hub: ObservableObject {
         guard activity[app.id] == nil, let current = installed[app.id], let kept = Installer.previous(app.name) else { return }
         let old = versions[app.id], wasOpen = Installer.isRunning(app.bundleID, at: current)
         failures[app.id] = nil
+        retries[app.id] = .previous
         Log.info(.install, "Putting back \(kept.version) in place of \(old ?? "?")", app: app.id)
         activity[app.id] = .quitting
         guard await Installer.quit(app.bundleID, at: current) else {

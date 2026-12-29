@@ -5,7 +5,7 @@ import SwiftUI
 /// Debug builds only: drive Nuviko from a file, for trying things without clicking.
 /// NUVIKO_REMOTE=/path/file; each line written there is done once:
 /// `tab library`, `detail velieko`, `install velieko [1.3.3]`, `update all`, `restore velieko`,
-/// `remove velieko [settings]`, `check`, `tour next`, `tour finish`, `message`, `selfupdate`.
+/// `remove velieko [settings]`, `check`, `tour next`, `tour finish`, `message`, `close` (the window), `size 1140 1500`, `selfupdate`.
 @MainActor enum Remote {
     static func start() {
         // NUVIKO_BARS=/path/file.png: every look of the progress bar in one picture.
@@ -67,6 +67,10 @@ import SwiftUI
         case "update": await hub.updateAll()
         case "restore": if let app = app(1) { await hub.restorePrevious(app) }
         case "remove": if let app = app(1) { await hub.remove(app, withSettings: words.count > 2) }
+        case "close": NSApp.windows.first { $0.isVisible && $0.styleMask.contains(.closable) }?.close()
+        case "size":
+            guard words.count > 2, let wide = Double(words[1]), let high = Double(words[2]) else { return }
+            NSApp.windows.first { $0.isVisible && $0.styleMask.contains(.closable) }?.setContentSize(NSSize(width: wide, height: high))
         case "tour": words.last == "finish" ? Tour.shared.finish() : Tour.shared.next()
         case "message": hub.message = nil
         // Stress tests: many changes or messages in a very short time.

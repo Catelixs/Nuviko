@@ -4,8 +4,11 @@ import SwiftUI
 struct AppDetailPage: View {
     let app: CatalogApp
     @ObservedObject var hub: Hub
+    @ObservedObject private var online = NuvikoOnline.shared
     @Environment(\.style) private var style
     @Local private var versions: [GitHub.Release]?
+    /// GitHub gave no answer: that is something else than an app without versions.
+    @Local private var historyFailed = false
     @Local private var installedSize: Int64?
     @Local private var asksRestore = false
 
@@ -52,6 +55,8 @@ struct AppDetailPage: View {
             .padding(.horizontal, 24).padding(.vertical, 6).frame(maxWidth: 1100).frame(maxWidth: .infinity)
         }
         .task(id: app.id) { await load() }
+        // Back online: what could not be loaded comes by itself.
+        .onChange(of: online.isOnline) { isOnline in if isOnline, historyFailed { Task { await loadHistory() } } }
     }
 
     // MARK: Facts
@@ -87,7 +92,13 @@ struct AppDetailPage: View {
 
     private var history: some View {
         SettingsGroup(L("Version history")) {
-            if let versions {
+            if historyFailed {
+                if online.isOnline {
+                    Row(L("GitHub could not be reached")) { Button(L("Try again")) { Task { await loadHistory() } } }
+                } else {
+                    OfflineNotice(.other(en: "The older versions show again once you are online.", nl: "De oudere versies staan hier weer zodra je online bent."), dutch: Translations.language == "nl")
+                }
+            } else if let versions {
                 if versions.isEmpty {
                     Note(hub.state(app) == .comingSoon ? L("Not published yet. Come back soon!") : L("No versions could be found."))
                 } else {
@@ -133,10 +144,18 @@ struct AppDetailPage: View {
         if let url = hub.installed[app.id] {
             installedSize = await Task.detached { Diagnostics.folderSize(url) }.value
         }
+        await loadHistory()
+    }
+
+    private func loadHistory() async {
+        (versions, historyFailed) = (nil, false)
         do {
-            versions = try await GitHub.history(app.repository, diskImage: app.diskImage)
+            let found = try await GitHub.history(app.repository, diskImage: app.diskImage)
+            if !Task.isCancelled { versions = found }
         } catch {
-            versions = []
+            // Another page meanwhile: that one asks for itself.
+            guard !Task.isCancelled else { return }
+            historyFailed = true
             Log.warning(.update, "Version history could not be loaded", app: app.id, detail: Log.describe(error))
         }
     }
