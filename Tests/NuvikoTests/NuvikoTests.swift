@@ -759,6 +759,58 @@ struct NuvikoTests {
         #expect(!Installer.isIntact(app))
     }
 
+    /// An icon is no way around the check: whatever else changed, the app is refused.
+    @Test func anIconHidesNoOtherChange() throws {
+        let files = FileManager.default
+        let changes: [(String, (URL) throws -> Void)] = [
+            ("program", { try files.removeItem(at: $0.appendingPathComponent("Contents/MacOS/Curviko")); try files.copyItem(at: URL(fileURLWithPath: "/usr/bin/false"), to: $0.appendingPathComponent("Contents/MacOS/Curviko")) }),
+            ("Info.plist", { app in
+                let file = app.appendingPathComponent("Contents/Info.plist"), info = NSMutableDictionary(contentsOf: file)
+                info?["CFBundleShortVersionString"] = "9.9"; info?.write(to: file, atomically: true)
+            }),
+            ("second program", { try files.copyItem(at: URL(fileURLWithPath: "/usr/bin/false"), to: $0.appendingPathComponent("Contents/MacOS/Icon\r")) }),
+            ("link", { try files.createSymbolicLink(at: $0.appendingPathComponent("Contents/Resources"), withDestinationURL: URL(fileURLWithPath: "/tmp")) }),
+            ("no signature", { try files.removeItem(at: $0.appendingPathComponent("Contents/_CodeSignature")) })
+        ]
+        for (name, change) in changes {
+            let app = try fakeCurviko("1.0", in: work.appendingPathComponent("hide " + name, isDirectory: true))
+            try Data("icon".utf8).write(to: app.appendingPathComponent("Icon\r"))
+            try change(app)
+            #expect(!Installer.isIntact(app), "\(name)")
+        }
+    }
+
+    /// Notes and searches from outside with the oddest texts: no crash, no hang.
+    @Test func oddNotesAndSearchesDoNoHarm() {
+        let start = Date()
+        for odd in ["%@ %d %n %s", String(repeating: "*", count: 20_000), String(repeating: "[a](", count: 3_000), String(repeating: "> ", count: 9_000), "\u{202E}txt.exe", "\0\0", "- ", "#", "**", "![", "<!--",
+                    String(repeating: "🧑‍🧑‍🧒‍🧒", count: 2_000), String(repeating: "\n# x", count: 5_000)] {
+            _ = ReleaseNotes.text(odd); _ = ReleaseNotes.text(odd, short: true)
+            _ = Found.find(odd, tabs: Tab.forEveryone, apps: Catalog.builtIn)
+        }
+        #expect(Date().timeIntervalSince(start) < 5)
+        // The version that ran last, from a damaged or strange settings file: at most one line too many about what is new.
+        for (old, news) in [("", true), ("99.0", false), ("%@", true), ("0.4.0", true), ("0.5.0", false), ("0.5.0-beta", false)] {
+            #expect(Updates.isUpdate(from: old, to: "0.5.0", knowsNuviko: true) == news, "\(old)")
+        }
+    }
+
+    /// A picture that asks for far too much work is refused or drawn quickly, and never reads a file of this Mac.
+    @Test func aNastyPictureDoesNoHarm() {
+        var uses = "<g id=\"a0\"><path d=\"M0 0h9v9z\"/></g>"
+        for i in 1...5 { uses += "<g id=\"a\(i)\">" + String(repeating: "<use href=\"#a\(i - 1)\"/>", count: 6) + "</g>" }
+        let entities = "<!DOCTYPE svg [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;\"><!ENTITY c \"&b;&b;&b;&b;&b;&b;&b;&b;\"><!ENTITY f SYSTEM \"file:///etc/passwd\">]>"
+        let start = Date()
+        for svg in ["<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><defs>\(uses)</defs><use href=\"#a5\"/></svg>",
+                    entities + "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><text>&c;&f;</text></svg>",
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><use href=\"#x\" id=\"x\"/></svg>",
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><image href=\"file:///etc/passwd\" width=\"9\" height=\"9\"/></svg>"] {
+            guard let image = WebPicturePhase.picture(Data(svg.utf8), status: 200) else { continue }
+            _ = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        }
+        #expect(Date().timeIntervalSince(start) < 10)
+    }
+
     /// A small signed Curviko, as in an Applications folder.
     private func fakeCurviko(_ version: String, in folder: URL) throws -> URL {
         let bundle = folder.appendingPathComponent("Curviko.app"), contents = bundle.appendingPathComponent("Contents", isDirectory: true)
