@@ -7,7 +7,7 @@ import CryptoKit
 /// Files that Nuviko downloads get no quarantine mark, so macOS does not show its warning for apps installed here.
 enum Installer {
     enum Problem: LocalizedError {
-        case download, digest, contents, place, stillOpen(String), unverifiable, noPrevious, notKept
+        case download, digest, contents, place, stillOpen(String), unverifiable, noPrevious, notKept, keptDamaged
 
         var errorDescription: String? {
             switch self {
@@ -19,6 +19,7 @@ enum Installer {
             case .unverifiable: return L("This version cannot be checked, so Nuviko does not install it. You can download it from GitHub yourself.")
             case .noPrevious: return L("There is no earlier version kept on this Mac.")
             case .notKept: return L("The version you have now could not be kept, so nothing was changed. Is your disk full?")
+            case .keptDamaged: return L("The kept version is damaged, so nothing was changed. You can choose an older version in the version history.")
             }
         }
     }
@@ -86,7 +87,7 @@ enum Installer {
         }
         if let kept { keepOnly(kept.zip, name: name) }
         // Launch Services should know the new version right away.
-        LSRegisterURL(target as CFURL, true)
+        register(target)
         return target
     }
 
@@ -167,9 +168,9 @@ enum Installer {
         let files = FileManager.default
         let near = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: current.deletingLastPathComponent(), create: true)
         defer { try? files.removeItem(at: near) }
-        try run("/usr/bin/ditto", ["-x", "-k", kept.file.path, near.path])
-        guard let app = (try? files.contentsOfDirectory(at: near, includingPropertiesForKeys: nil))?.first(where: { $0.pathExtension == "app" && identifier(of: $0) == bundleID }),
-              (try? run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])) != nil else { throw Problem.contents }
+        guard (try? run("/usr/bin/ditto", ["-x", "-k", kept.file.path, near.path])) != nil,
+              let app = (try? files.contentsOfDirectory(at: near, includingPropertiesForKeys: nil))?.first(where: { $0.pathExtension == "app" && identifier(of: $0) == bundleID }),
+              (try? run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])) != nil else { throw Problem.keptDamaged }
         // Without a copy of the version that is here now there is no way forward again: then nothing changes.
         guard let now = try? keep(current, name: name) else { throw Problem.notKept }
         do {
@@ -180,7 +181,7 @@ enum Installer {
         }
         // The kept version that is back in use goes only now.
         keepOnly(now.zip, name: name)
-        LSRegisterURL(current as CFURL, true)
+        register(current)
         Log.info(.install, "\(name) \(kept.version) is back")
         return current
     }
@@ -197,6 +198,14 @@ enum Installer {
         guard (try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)) != nil,
               (try? run("/usr/bin/ditto", ["--noextattr", "--norsrc", app.path, copy.path])) != nil else { return false }
         return check(copy)
+    }
+
+    /// Launch Services should know an app that just changed. Not the ones of a test: those would stay in its list for good.
+    static func register(_ app: URL) {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["NUVIKO_APPLICATIONS"] != nil { return }
+        #endif
+        LSRegisterURL(app as CFURL, true)
     }
 
     static func identifier(of app: URL) -> String? { Bundle(url: app)?.bundleIdentifier ?? info(app)?["CFBundleIdentifier"] as? String }

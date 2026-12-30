@@ -321,6 +321,13 @@ struct NuvikoTests {
         #expect(try kept().count == 1)
         _ = try Installer.restorePrevious(name: "Sameiko", bundleID: id, at: app)
         #expect(Installer.version(of: app) == "2.0B")
+
+        // A damaged copy: nothing changes, and the words say what is wrong.
+        let copy = try #require(Installer.previous("Sameiko", besides: "2.0B")).file
+        try Data("no zip".utf8).write(to: copy)
+        do { _ = try Installer.restorePrevious(name: "Sameiko", bundleID: id, at: app); Issue.record("a damaged copy was put back") }
+        catch { guard case Installer.Problem.keptDamaged = error else { Issue.record("\(error)"); return } }
+        #expect(Installer.version(of: app) == "2.0B")
     }
 
     /// B-3: when the version of now cannot be kept, or the swap does not work, the app and the kept version stay as they are.
@@ -901,7 +908,6 @@ struct NuvikoTests {
     /// B-11: "Try again" after an older version did not work tries that version again, not the newest one.
     @MainActor @Test func tryAgainKeepsTheChosenVersion() async throws {
         let current = try fakeCurviko("1.6.0", in: work.appendingPathComponent("Applications", isDirectory: true))
-        LSRegisterURL(current as CFURL, true)
         let hub = Hub.shared
         hub.scan()
         let curviko = try #require(hub.apps.first { $0.id == "curviko" })
@@ -1011,7 +1017,6 @@ struct NuvikoTests {
     @MainActor @Test func puttingBackTenTimesAtOnceSwapsOnce() async throws {
         let applications = work.appendingPathComponent("Applications", isDirectory: true)
         let current = try fakeCurviko("1.6.0", in: applications)
-        LSRegisterURL(current as CFURL, true)
         try? FileManager.default.removeItem(at: Installer.previousVersions)
         try FileManager.default.createDirectory(at: Installer.previousVersions, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: Installer.previousVersions) }

@@ -128,7 +128,7 @@ extension Hub {
         do {
             guard !FileManager.default.fileExists(atPath: target.path) else { throw CocoaError(.fileWriteFileExists) }
             try FileManager.default.moveItem(at: copy.url, to: target)
-            LSRegisterURL(target as CFURL, true)
+            Installer.register(target)
             message = L("%@ is now in Applications. Nuviko keeps it up to date from now on.", app.name)
             Log.info(.install, "Moved from \(copy.folder) to Applications", app: app.id)
         } catch {
