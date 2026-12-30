@@ -26,7 +26,7 @@ We make small, free apps that give your Mac a look of its own: moving wallpapers
 | <img src="docs/images/apps/Curviko.png" width="48"> | **[Curviko](https://github.com/Catelixs/Curviko)** | Your own cursors, trails, motion blur, click effects and a little buddy that follows your mouse. | ✅&nbsp;Available |
 | <img src="docs/images/apps/Widiko.png" width="48"> | **[Widiko](https://github.com/Catelixs/Widiko)** | Desktop widgets you design yourself: clocks, weather, calendar, photos and more. | ✅&nbsp;Available |
 | <img src="docs/images/apps/Ikooniko.png" width="48"> | **[Ikooniko](https://github.com/Catelixs/Ikooniko)** | Other icons for your apps and folders, and packs that restyle your whole Mac at once. | ✅&nbsp;Available |
-| <img src="docs/images/apps/Dockiko.png" width="48"> | **Dockiko** | Themes and more ways to give the Dock of your Mac a look of its own. | 🔜&nbsp;Soon |
+| <img src="docs/images/apps/Dockiko.png" width="48"> | **[Dockiko](https://github.com/Catelixs/Dockiko)** | A Dock of your own, with looks, animations and tidy groups, next to the Dock of your Mac or in its place. | ✅&nbsp;Available |
 
 New apps show up in Nuviko by themselves.
 

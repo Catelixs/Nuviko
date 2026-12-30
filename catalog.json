@@ -5,6 +5,16 @@
     { "id": "curviko", "name": "Curviko", "bundleID": "io.github.catelixs.curviko", "repository": "catelixs/Curviko" },
     { "id": "widiko", "name": "Widiko", "bundleID": "io.github.catelixs.widiko", "repository": "catelixs/Widiko" },
     { "id": "ikooniko", "name": "Ikooniko", "bundleID": "io.github.catelixs.ikooniko", "repository": "catelixs/Ikooniko" },
-    { "id": "dockiko", "name": "Dockiko", "bundleID": "io.github.catelixs.dockiko", "repository": "catelixs/Dockiko" }
+    { "id": "dockiko", "name": "Dockiko", "bundleID": "io.github.catelixs.dockiko", "repository": "catelixs/Dockiko",
+      "summary": {
+        "en": "A Dock of your own, with looks, animations and tidy groups, next to the Dock of your Mac or in its place.",
+        "nl": "Een Dock van jezelf, met looks, animaties en nette groepjes, naast de Dock van je Mac of in plaats daarvan."
+      },
+      "features": {
+        "en": ["Ready-made looks with one click, or your own colours", "Icons that wave, tilt or glow under your mouse",
+               "Folders, lines and labels to keep your apps tidy", "Profiles, for example for work and free time", "A search bar for apps, files and sums"],
+        "nl": ["Kant-en-klare looks met één klik, of je eigen kleuren", "Iconen die golven, kantelen of gloeien onder je muis",
+               "Mappen, streepjes en labels om je apps netjes te houden", "Profielen, bijvoorbeeld voor werk en vrije tijd", "Een zoekbalk voor apps, bestanden en sommen"]
+      } }
   ]
 }

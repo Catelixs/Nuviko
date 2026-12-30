@@ -26,7 +26,7 @@ Wij maken kleine, gratis apps die je Mac een eigen uiterlijk geven: bewegende ac
 | <img src="docs/images/apps/Curviko.png" width="48"> | **[Curviko](https://github.com/Catelixs/Curviko)** | Je eigen cursors, sporen, bewegingsonscherpte, klikeffecten en een maatje dat je muis volgt. | ✅&nbsp;Beschikbaar |
 | <img src="docs/images/apps/Widiko.png" width="48"> | **[Widiko](https://github.com/Catelixs/Widiko)** | Bureaubladwidgets die je zelf ontwerpt: klokken, weer, agenda, foto's en meer. | ✅&nbsp;Beschikbaar |
 | <img src="docs/images/apps/Ikooniko.png" width="48"> | **[Ikooniko](https://github.com/Catelixs/Ikooniko)** | Andere iconen voor je apps en mappen, en pakketten die je hele Mac in één keer een nieuwe stijl geven. | ✅&nbsp;Beschikbaar |
-| <img src="docs/images/apps/Dockiko.png" width="48"> | **Dockiko** | Thema's en meer manieren om het Dock van je Mac een eigen uiterlijk te geven. | 🔜&nbsp;Binnenkort |
+| <img src="docs/images/apps/Dockiko.png" width="48"> | **[Dockiko](https://github.com/Catelixs/Dockiko)** | Een Dock van jezelf, met looks, animaties en nette groepjes, naast de Dock van je Mac of in plaats daarvan. | ✅&nbsp;Beschikbaar |
 
 Nieuwe apps verschijnen vanzelf in Nuviko.
 
