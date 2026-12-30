@@ -126,13 +126,12 @@ enum Recovery {
     /// Set at the start when a part of a recovery file could not be put back; it is still there for the next start.
     private(set) static var isIncomplete = false
 
-    /// At the start, before anything reads its file: a restored recovery file, and once the data of the old Nuviko.
+    /// At the start, before anything reads its file: a restored recovery file.
     static func prepare() {
         // A restore that was stopped halfway never counts.
         try? FileManager.default.removeItem(at: part)
         moveFoldersAside(in: AppInfo.support)
         applyStaged()
-        adoptDevFolder()
     }
 
     /// A folder with the name of one of Nuviko's files would block every save of it, without a word: it goes aside.
@@ -142,18 +141,6 @@ enum Recovery {
             let file = home.appendingPathComponent(name)
             if FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder), isFolder.boolValue { AppSettings.keepBroken(file) }
         }
-    }
-
-    /// There used to be a separate Nuviko with its own folder. What only it had comes along, once; nothing is overwritten.
-    static func adoptDevFolder() {
-        let files = FileManager.default
-        let old = AppInfo.support.deletingLastPathComponent().appendingPathComponent("Nuviko", isDirectory: true)
-        guard old != AppInfo.support, files.fileExists(atPath: old.path), !files.fileExists(atPath: AppInfo.support.appendingPathComponent(".adopted").path) else { return }
-        try? files.createDirectory(at: AppInfo.support, withIntermediateDirectories: true)
-        for name in ["downloads.json", "links.json"] where !files.fileExists(atPath: AppInfo.support.appendingPathComponent(name).path) {
-            try? files.copyItem(at: old.appendingPathComponent(name), to: AppInfo.support.appendingPathComponent(name))
-        }
-        files.createFile(atPath: AppInfo.support.appendingPathComponent(".adopted").path, contents: nil)
     }
 
     /// At the start, before anything reads its file. What does not work now stays waiting for the next start.

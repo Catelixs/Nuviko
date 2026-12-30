@@ -450,7 +450,7 @@ final class Hub: ObservableObject {
 
     /// Puts back the version that was there before the last update, from this Mac; no download needed.
     @MainActor func restorePrevious(_ app: CatalogApp) async {
-        guard activity[app.id] == nil, let current = installed[app.id], let kept = Installer.previous(app.name) else { return }
+        guard activity[app.id] == nil, let current = installed[app.id], let kept = Installer.previous(app.name, besides: versions[app.id]) else { return }
         let old = versions[app.id], wasOpen = Installer.isRunning(app.bundleID, at: current)
         failures[app.id] = nil
         retries[app.id] = .previous

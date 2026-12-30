@@ -74,15 +74,15 @@ enum Installer {
 
         // The version that is there now stays on this Mac, so it can come back with one click.
         // Never in the way of an update: when keeping does not work, the update still goes on.
-        let packed = files.fileExists(atPath: target.path) ? try? pack(target, name: name) : nil
+        let kept = files.fileExists(atPath: target.path) ? try? keep(target, name: name) : nil
         do {
             if files.fileExists(atPath: target.path) { _ = try files.replaceItemAt(target, withItemAt: new) } else { try files.moveItem(at: new, to: target) }
         } catch {
             // The version kept before stays the kept one.
-            if let packed { try? files.removeItem(at: packed.part) }
+            if let kept, kept.isNew { try? files.removeItem(at: kept.zip) }
             throw Problem.place
         }
-        if let packed { keep(packed, name: name) }
+        if let kept { keepOnly(kept.zip, name: name) }
         // Launch Services should know the new version right away.
         LSRegisterURL(target as CFURL, true)
         return target
@@ -94,8 +94,20 @@ enum Installer {
     /// one by mistake.
     static var previousVersions: URL { AppInfo.support.appendingPathComponent("Previous versions", isDirectory: true) }
 
-    /// The kept version of an app, if there is one.
-    static func previous(_ name: String) -> (file: URL, version: String)? { allPrevious(name).first }
+    /// The kept version of an app, if there is one. When Nuviko was stopped halfway there can be two for a while: then the
+    /// newest file that is not `now`, the version that is in use.
+    static func previous(_ name: String, besides now: String?) -> (file: URL, version: String)? {
+        func age(_ file: URL) -> Date { (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date ?? .distantPast }
+        let all = allPrevious(name).sorted { age($0.file) > age($1.file) }
+        return all.first { $0.version != now.map(plain) } ?? all.first
+    }
+
+    /// A version as it is in a file name: only letters, digits, dots and dashes.
+    private static func plain(_ version: String) -> String {
+        let cleaned = String(version.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || ".-_".unicodeScalars.contains($0) }.map(Character.init).prefix(30))
+            .replacingOccurrences(of: "..", with: ".")
+        return cleaned.isEmpty ? "unknown" : cleaned
+    }
 
     private static func allPrevious(_ name: String) -> [(file: URL, version: String)] {
         let files = (try? FileManager.default.contentsOfDirectory(at: previousVersions, includingPropertiesForKeys: nil)) ?? []
@@ -118,19 +130,18 @@ enum Installer {
         }
     }
 
-    /// Packs the app as it is now, still under another name; `keep` makes it the kept version. Until then the one that was
-    /// kept before stays where it is, so there is always one to go back to.
-    private static func pack(_ app: URL, name: String) throws -> (part: URL, zip: URL) {
+    /// Keeps the app as it is now, before anything replaces it: from then on it can come back, also when Nuviko stops halfway.
+    /// The one that was kept before stays until `keepOnly`. `isNew` is false when this version was already kept.
+    private static func keep(_ app: URL, name: String) throws -> (zip: URL, isNew: Bool) {
         let files = FileManager.default
-        // From the app itself: only letters, digits, dots and dashes go in a file name.
-        let cleaned = String((self.version(of: app) ?? "?").unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || ".-_".unicodeScalars.contains($0) }.map(Character.init).prefix(30))
-            .replacingOccurrences(of: "..", with: ".")
-        let zip = previousVersions.appendingPathComponent("\(name) \(cleaned.isEmpty ? "unknown" : cleaned).zip"), part = zip.appendingPathExtension("part")
+        let zip = previousVersions.appendingPathComponent("\(name) \(plain(self.version(of: app) ?? "?")).zip"), part = zip.appendingPathExtension("part")
         do {
             try files.createDirectory(at: previousVersions, withIntermediateDirectories: true)
             try? files.removeItem(at: part)
             try run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, part.path])
-            return (part, zip)
+            let isNew = !files.fileExists(atPath: zip.path)
+            if isNew { try files.moveItem(at: part, to: zip) } else { _ = try files.replaceItemAt(zip, withItemAt: part) }
+            return (zip, isNew)
         } catch {
             try? files.removeItem(at: part)
             Log.warning(.install, "Could not keep the previous version of \(name)", detail: Log.describe(error))
@@ -138,23 +149,16 @@ enum Installer {
         }
     }
 
-    /// Only one per app: the old one goes when the new one is in its place.
-    private static func keep(_ packed: (part: URL, zip: URL), name: String) {
-        let files = FileManager.default
-        do {
-            if files.fileExists(atPath: packed.zip.path) { _ = try files.replaceItemAt(packed.zip, withItemAt: packed.part) } else { try files.moveItem(at: packed.part, to: packed.zip) }
-            for old in allPrevious(name) where old.file.lastPathComponent != packed.zip.lastPathComponent { try? files.removeItem(at: old.file) }
-            Log.info(.install, "Kept \(packed.zip.deletingPathExtension().lastPathComponent) as the previous version")
-        } catch {
-            try? files.removeItem(at: packed.part)
-            Log.warning(.install, "Could not keep the previous version of \(name)", detail: Log.describe(error))
-        }
+    /// Only one per app: the older ones go once the new app is in its place.
+    private static func keepOnly(_ zip: URL, name: String) {
+        for old in allPrevious(name) where old.file.lastPathComponent != zip.lastPathComponent { try? FileManager.default.removeItem(at: old.file) }
+        Log.info(.install, "Kept \(zip.deletingPathExtension().lastPathComponent) as the previous version")
     }
 
     /// Puts the kept version back in place of `current`, after the same checks as a download. The version that was
     /// there becomes the kept one, so you can also go forward again.
     static func restorePrevious(name: String, bundleID: String, at current: URL) throws -> URL {
-        guard let kept = previous(name) else { throw Problem.noPrevious }
+        guard let kept = previous(name, besides: version(of: current)) else { throw Problem.noPrevious }
         let files = FileManager.default
         let near = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: current.deletingLastPathComponent(), create: true)
         defer { try? files.removeItem(at: near) }
@@ -162,15 +166,15 @@ enum Installer {
         guard let app = (try? files.contentsOfDirectory(at: near, includingPropertiesForKeys: nil))?.first(where: { $0.pathExtension == "app" && identifier(of: $0) == bundleID }),
               (try? run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])) != nil else { throw Problem.contents }
         // Without a copy of the version that is here now there is no way forward again: then nothing changes.
-        guard let packed = try? pack(current, name: name) else { throw Problem.notKept }
+        guard let now = try? keep(current, name: name) else { throw Problem.notKept }
         do {
             _ = try files.replaceItemAt(current, withItemAt: app)
         } catch {
-            try? files.removeItem(at: packed.part)
+            if now.isNew { try? files.removeItem(at: now.zip) }
             throw Problem.place
         }
-        // The kept version that is back in use goes only once the other one is in its place.
-        keep(packed, name: name)
+        // The kept version that is back in use goes only now.
+        keepOnly(now.zip, name: name)
         LSRegisterURL(current as CFURL, true)
         Log.info(.install, "\(name) \(kept.version) is back")
         return current

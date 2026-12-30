@@ -55,8 +55,6 @@ niet veranderde (304) telt niet mee. Eén keer zoeken is één vraag per app plu
   `AppInfo.showsDeveloper` = dat plus Developer Mode.
 - Gewone gebruikers zien onderaan Instellingen alleen een klein linkje **Ontwikkelaarstoegang…**. Pas als ze de
   aanvraagcode bekijken, wordt `access.json` geschreven.
-- Vroeger was er een aparte Nuviko (`--dev`). Bij de eerste start neemt Nuviko eenmalig `downloads.json` en
-  `links.json` uit `~/Library/Application Support/Nuviko` over, als het die zelf nog niet heeft.
 - Developer Mode zet geen enkele controle uit: installeren gaat altijd met SHA-256, bundle ID en handtekening.
 
 ## Toegang tot Developer Mode

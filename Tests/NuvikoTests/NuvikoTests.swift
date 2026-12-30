@@ -276,17 +276,17 @@ struct NuvikoTests {
         let id = "io.github.catelixs.backiko"
         try? FileManager.default.removeItem(at: Installer.previousVersions)
         let first = try Installer.place(image: diskImage(bundleID: id, version: "2.0", name: "Backiko"), name: "Backiko", bundleID: id, version: "2.0", replacing: nil, work: scratch())
-        #expect(Installer.previous("Backiko") == nil)
+        #expect(Installer.previous("Backiko", besides: nil) == nil)
         _ = try Installer.place(image: diskImage(bundleID: id, version: "2.1", name: "Backiko"), name: "Backiko", bundleID: id, version: "2.1", replacing: first, work: scratch())
-        #expect(Installer.previous("Backiko")?.version == "2.0")
+        #expect(Installer.previous("Backiko", besides: nil)?.version == "2.0")
 
         // Back to 2.0, and 2.1 is kept in its place, so it can go forward again.
         let back = try Installer.restorePrevious(name: "Backiko", bundleID: id, at: first)
         #expect(Installer.version(of: back) == "2.0")
-        #expect(Installer.previous("Backiko")?.version == "2.1")
+        #expect(Installer.previous("Backiko", besides: nil)?.version == "2.1")
         #expect(try FileManager.default.contentsOfDirectory(atPath: Installer.previousVersions.path).filter { $0.hasPrefix("Backiko") }.count == 1)
         // The kept one is a zip, never an app that macOS could open by mistake.
-        #expect(Installer.previous("Backiko")?.file.pathExtension == "zip")
+        #expect(Installer.previous("Backiko", besides: nil)?.file.pathExtension == "zip")
         #expect(throws: Installer.Problem.self) { try Installer.restorePrevious(name: "Nothingiko", bundleID: "io.github.catelixs.nothingiko", at: first) }
     }
 
@@ -314,6 +314,30 @@ struct NuvikoTests {
         try check("the swap did not work")
         #expect(throws: Installer.Problem.self) { try Installer.place(image: diskImage(bundleID: id, version: "3.0", name: "Keepiko"), name: "Keepiko", bundleID: id, version: "3.0", replacing: app, work: scratch()) }
         try check("the update did not work")
+        try files.setAttributes([.immutable: false], ofItemAtPath: app.path)
+
+        // The copy of the version of now cannot get its name (here: a file in the way that cannot go). Then nothing changes.
+        let inTheWay = Installer.previousVersions.appendingPathComponent("Keepiko 2.0.zip")
+        try Data("old".utf8).write(to: inTheWay)
+        try files.setAttributes([.immutable: true], ofItemAtPath: inTheWay.path)
+        defer { try? files.setAttributes([.immutable: false], ofItemAtPath: inTheWay.path) }
+        #expect(throws: Installer.Problem.self) { try Installer.restorePrevious(name: "Keepiko", bundleID: id, at: app) }
+        #expect(Installer.version(of: app) == "2.0")
+        try files.setAttributes([.immutable: false], ofItemAtPath: inTheWay.path)
+        try files.removeItem(at: inTheWay)
+        try check("the copy could not be kept")
+
+        // Stopped halfway (a crash, the power): both versions are kept for a while, and the one that is not in use counts.
+        try files.copyItem(at: Installer.previousVersions.appendingPathComponent("Keepiko 1.0.zip"), to: inTheWay)
+        for (now, other) in [("1.0", "2.0"), ("2.0", "1.0")] { #expect(Installer.previous("Keepiko", besides: now)?.version == other) }
+        Installer.tidy()
+        #expect(try files.contentsOfDirectory(atPath: Installer.previousVersions.path).count == 2)
+        // After that, going back works, and one is left.
+        _ = try Installer.restorePrevious(name: "Keepiko", bundleID: id, at: app)
+        #expect(Installer.version(of: app) == "1.0")
+        #expect(try files.contentsOfDirectory(atPath: Installer.previousVersions.path) == ["Keepiko 2.0.zip"])
+        _ = try Installer.restorePrevious(name: "Keepiko", bundleID: id, at: app)
+        #expect(Installer.version(of: app) == "2.0")
     }
 
     /// /break: the same checks as a download also hold for a kept version and for the disk image itself. A link that looks
@@ -353,7 +377,7 @@ struct NuvikoTests {
         // A kept version of another app whose name starts the same.
         try Data().write(to: Installer.previousVersions.appendingPathComponent("Linkiko Pro 3.0.zip"))
         defer { try? FileManager.default.removeItem(at: Installer.previousVersions.appendingPathComponent("Linkiko Pro 3.0.zip")) }
-        #expect(Installer.previous("Linkiko") == nil)
+        #expect(Installer.previous("Linkiko", besides: nil) == nil)
     }
 
     @Test func refusesAVersionThatCannotBeChecked() async {
@@ -972,7 +996,7 @@ struct NuvikoTests {
         #expect(hub.history.count == lines + 1)
         #expect(hub.history.first?.from == "1.6.0" && hub.history.first?.to == "1.5.2" && hub.history.first?.succeeded == true)
         #expect(NSDictionary(contentsOf: current.appendingPathComponent("Contents/Info.plist"))?["CFBundleShortVersionString"] as? String == "1.5.2")
-        #expect(Installer.previous("Curviko")?.version == "1.6.0")
+        #expect(Installer.previous("Curviko", besides: nil)?.version == "1.6.0")
         AppSettings.shared.change { $0.held["curviko"] = nil }
     }
 

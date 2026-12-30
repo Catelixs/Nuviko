@@ -116,7 +116,7 @@ struct AppDetailPage: View {
 
     /// Going back when an update does not work out.
     private var safety: some View {
-        let kept = Installer.previous(app.name), held = AppSettings.shared.values.held[app.id]
+        let kept = Installer.previous(app.name, besides: hub.versions[app.id]), held = AppSettings.shared.values.held[app.id]
         return SettingsGroup(L("If something goes wrong")) {
             if let kept {
                 Row(L("Previous version: %@", kept.version)) {

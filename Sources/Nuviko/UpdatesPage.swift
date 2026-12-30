@@ -68,7 +68,7 @@ private struct HistoryRow: View {
     private var canGoBack: Bool {
         guard entry.succeeded, let from = entry.from, GitHub.isNewer(entry.to, than: from),
               hub.history.first(where: { $0.app == entry.app })?.id == entry.id,
-              hub.versions[entry.app] == entry.to, Installer.previous(entry.name)?.version == from,
+              hub.versions[entry.app] == entry.to, Installer.previous(entry.name, besides: entry.to)?.version == from,
               hub.apps.contains(where: { $0.id == entry.app }) else { return false }
         return true
     }

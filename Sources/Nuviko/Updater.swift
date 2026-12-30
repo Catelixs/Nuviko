@@ -189,7 +189,7 @@ struct UpdateSettings: View {
             }
             .foregroundColor(.secondary)
         }
-        if Updater.canInstall, let kept = Installer.previous(AppInfo.name) {
+        if Updater.canInstall, let kept = Installer.previous(AppInfo.name, besides: AppInfo.version) {
             Row(L("Previous version: %@", kept.version)) { Button(L("Put it back")) { updates.restorePrevious() }.disabled(updates.state == .installing) }
         }
         Row(L("New versions")) {
