@@ -141,9 +141,17 @@ enum Catalog {
                                  "nl": [raw("Ikooniko", "docs/images/icons-nl.png"), raw("Ikooniko", "docs/images/packs-nl.png")]]),
         CatalogApp(id: "dockiko", name: "Dockiko", bundleID: "io.github.catelixs.dockiko", repository: "catelixs/Dockiko",
                    slogan: ["en": "Make your Dock your own.", "nl": "Maak je Dock van jezelf."],
-                   summary: ["en": "Themes and more ways to give the Dock of your Mac a look of its own.",
-                             "nl": "Thema's en meer manieren om het Dock van je Mac een eigen uiterlijk te geven."],
-                   minimumSystem: "13.0", symbol: "dock.rectangle", colours: ["#FFC83D", "#FF6A3D"])
+                   summary: ["en": "A Dock of your own, with looks, animations and tidy groups, next to the Dock of your Mac or in its place.",
+                             "nl": "Een Dock van jezelf, met looks, animaties en nette groepjes, naast de Dock van je Mac of in plaats daarvan."],
+                   minimumSystem: "13.0", symbol: "dock.rectangle", colours: ["#FFC83D", "#FF6A3D"],
+                   features: ["en": ["Ready-made looks with one click, or your own colours", "Icons that wave, tilt or glow under your mouse",
+                                     "Folders, lines and labels to keep your apps tidy", "Profiles, for example for work and free time",
+                                     "A search bar for apps, files and sums"],
+                              "nl": ["Kant-en-klare looks met één klik, of je eigen kleuren", "Iconen die golven, kantelen of gloeien onder je muis",
+                                     "Mappen, streepjes en labels om je apps netjes te houden", "Profielen, bijvoorbeeld voor werk en vrije tijd",
+                                     "Een zoekbalk voor apps, bestanden en sommen"]],
+                   screenshots: ["en": ["looks", "hover", "tidy"].map { raw("Dockiko", "docs/images/readme/\($0)-en.svg") },
+                                 "nl": ["looks", "hover", "tidy"].map { raw("Dockiko", "docs/images/readme/\($0)-nl.svg") }])
     ]
 
     private static func raw(_ repository: String, _ path: String) -> String {

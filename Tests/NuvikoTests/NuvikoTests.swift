@@ -380,6 +380,21 @@ struct NuvikoTests {
         #expect(app.screenshotURLs.map(\.lastPathComponent) == ["a.png"])
     }
 
+    @Test func sharpPicturesOfAnAppCanBeShown() {
+        let svg = Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="540"><path d="M0 0h1280v540z" fill="red"/></svg>"#.utf8)
+        #expect(WebPicturePhase.picture(svg, status: 200)?.size == NSSize(width: 1280, height: 540))
+        #expect(WebPicturePhase.picture(svg, status: 404) == nil)
+        #expect(WebPicturePhase.picture(Data("404: Not Found".utf8), status: 200) == nil)
+        #expect(WebPicturePhase.picture(Data(), status: 200) == nil)
+    }
+
+    @Test func everyAppHasItsTextsAndPictures() {
+        for app in Catalog.builtIn {
+            #expect(app.features["en"]?.count == app.features["nl"]?.count && app.features["en"]?.isEmpty == false, "\(app.name)")
+            #expect(app.slogan["nl"] != nil && app.summary["nl"] != nil && !app.screenshotURLs.isEmpty, "\(app.name)")
+        }
+    }
+
     @Test func peopleOnlySeeTheirOwnPages() {
         // The tests are not the dev build.
         #expect(!AppInfo.isDeveloper)

@@ -233,17 +233,17 @@ private struct Screenshots: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(shown, id: \.self) { url in
-                        AsyncImage(url: url) { phase in
+                        WebPicture(url: url) { phase in
                             switch phase {
-                            case .success(let image):
-                                image.resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                            case .shown(let image):
+                                Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                                     .clipShape(style.shape(0.6))
                                     .overlay(style.shape(0.6).strokeBorder(Color(nsColor: style.border), lineWidth: 1))
                                     .onTapGesture { NSWorkspace.shared.open(url) }
                                     .help(L("Open larger"))
-                            case .failure:
+                            case .failed:
                                 Color.clear.frame(width: 1).onAppear { failed.insert(url) }
-                            default:
+                            case .loading:
                                 style.shape(0.6).fill(Color(nsColor: style.box)).frame(width: 340).overlay(ProgressView().controlSize(.small))
                             }
                         }
@@ -252,5 +252,32 @@ private struct Screenshots: View {
                 }
             }
         }
+    }
+}
+
+/// A picture from GitHub. SwiftUI's AsyncImage cannot show SVG, which the sharp pictures of the apps are.
+struct WebPicture<Content: View>: View {
+    let url: URL
+    @ViewBuilder let content: (WebPicturePhase) -> Content
+    @Local private var phase = WebPicturePhase.loading
+
+    var body: some View {
+        content(phase).task(id: url) {
+            phase = .loading
+            let answer = try? await URLSession.shared.data(from: url)
+            // Scrolled away or closed: not a picture that is missing.
+            guard !Task.isCancelled else { return }
+            phase = answer.flatMap { WebPicturePhase.picture($0.0, status: ($0.1 as? HTTPURLResponse)?.statusCode ?? 0) }.map(WebPicturePhase.shown) ?? .failed
+        }
+    }
+}
+
+enum WebPicturePhase {
+    case loading, shown(NSImage), failed
+
+    /// Nothing for a page that is not there, something that is no picture, or something far too big.
+    static func picture(_ data: Data, status: Int) -> NSImage? {
+        guard status == 200, data.count < 20_000_000, let image = NSImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
+        return image
     }
 }
