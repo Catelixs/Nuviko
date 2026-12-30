@@ -74,7 +74,9 @@ enum Installer {
 
         // The version that is there now stays on this Mac, so it can come back with one click.
         // Never in the way of an update: when keeping does not work, the update still goes on.
-        let kept = files.fileExists(atPath: target.path) ? try? keep(target, name: name) : nil
+        // The same version once more says nothing new, and would push out the older one that is kept.
+        let isSame = self.version(of: target) != nil && self.version(of: target) == self.version(of: new)
+        let kept = files.fileExists(atPath: target.path) && !isSame ? try? keep(target, name: name) : nil
         do {
             if files.fileExists(atPath: target.path) { _ = try files.replaceItemAt(target, withItemAt: new) } else { try files.moveItem(at: new, to: target) }
         } catch {
@@ -95,11 +97,11 @@ enum Installer {
     static var previousVersions: URL { AppInfo.support.appendingPathComponent("Previous versions", isDirectory: true) }
 
     /// The kept version of an app, if there is one. When Nuviko was stopped halfway there can be two for a while: then the
-    /// newest file that is not `now`, the version that is in use.
+    /// newest file that is not `now`, the version that is in use. Only `now` itself kept: there is nothing to go back to.
     static func previous(_ name: String, besides now: String?) -> (file: URL, version: String)? {
         func age(_ file: URL) -> Date { (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date ?? .distantPast }
         let all = allPrevious(name).sorted { age($0.file) > age($1.file) }
-        return all.first { $0.version != now.map(plain) } ?? all.first
+        return all.first { $0.version != now.map(plain) }
     }
 
     /// A version as it is in a file name: only letters, digits, dots and dashes.
@@ -141,6 +143,9 @@ enum Installer {
             try run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, part.path])
             let isNew = !files.fileExists(atPath: zip.path)
             if isNew { try files.moveItem(at: part, to: zip) } else { _ = try files.replaceItemAt(zip, withItemAt: part) }
+            // The replaced file keeps its old capitals ("2.0b" for "2.0B"): the name has to say what is in it.
+            if let same = allPrevious(name).first(where: { $0.file.lastPathComponent.caseInsensitiveCompare(zip.lastPathComponent) == .orderedSame }),
+               same.file.lastPathComponent != zip.lastPathComponent { try? files.moveItem(at: same.file, to: zip) }
             return (zip, isNew)
         } catch {
             try? files.removeItem(at: part)
@@ -149,9 +154,9 @@ enum Installer {
         }
     }
 
-    /// Only one per app: the older ones go once the new app is in its place.
+    /// Only one per app: the older ones go once the new app is in its place. "2.0b" and "2.0B" are the same file on a Mac.
     private static func keepOnly(_ zip: URL, name: String) {
-        for old in allPrevious(name) where old.file.lastPathComponent != zip.lastPathComponent { try? FileManager.default.removeItem(at: old.file) }
+        for old in allPrevious(name) where old.file.lastPathComponent.caseInsensitiveCompare(zip.lastPathComponent) != .orderedSame { try? FileManager.default.removeItem(at: old.file) }
         Log.info(.install, "Kept \(zip.deletingPathExtension().lastPathComponent) as the previous version")
     }
 

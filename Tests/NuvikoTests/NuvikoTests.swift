@@ -290,6 +290,39 @@ struct NuvikoTests {
         #expect(throws: Installer.Problem.self) { try Installer.restorePrevious(name: "Nothingiko", bundleID: "io.github.catelixs.nothingiko", at: first) }
     }
 
+    /// The same version once more never pushes out the older one, versions that differ only in capitals are not thrown away
+    /// together, and the version that is in use is never offered as the previous one.
+    @Test func theKeptVersionIsReallyAnother() throws {
+        let id = "io.github.catelixs.sameiko", files = FileManager.default
+        try? files.removeItem(at: Installer.previousVersions)
+        defer { try? files.removeItem(at: Installer.previousVersions) }
+        var images: [String: URL] = [:]
+        func put(_ version: String, over app: URL?) throws -> URL {
+            let image = try images[version] ?? diskImage(bundleID: id, version: version, name: "Sameiko")
+            images[version] = image
+            return try Installer.place(image: image, name: "Sameiko", bundleID: id, version: version, replacing: app, work: scratch())
+        }
+        func kept() throws -> [String] { try files.contentsOfDirectory(atPath: Installer.previousVersions.path).sorted() }
+        let app = try put("1.0", over: nil)
+        _ = try put("2.0", over: app)
+        _ = try put("2.0", over: app)
+        #expect(try kept() == ["Sameiko 1.0.zip"])
+
+        // Stopped right after keeping the version in use, with nothing older: there is no way back to offer.
+        try files.moveItem(at: Installer.previousVersions.appendingPathComponent("Sameiko 1.0.zip"), to: Installer.previousVersions.appendingPathComponent("Sameiko 2.0.zip"))
+        #expect(Installer.previous("Sameiko", besides: "2.0") == nil)
+        try files.removeItem(at: Installer.previousVersions)
+
+        _ = try put("2.0b", over: app)
+        _ = try put("2.0B", over: app)
+        #expect(Installer.previous("Sameiko", besides: "2.0B")?.version == "2.0b")
+        _ = try Installer.restorePrevious(name: "Sameiko", bundleID: id, at: app)
+        #expect(Installer.version(of: app) == "2.0b")
+        #expect(try kept().count == 1)
+        _ = try Installer.restorePrevious(name: "Sameiko", bundleID: id, at: app)
+        #expect(Installer.version(of: app) == "2.0B")
+    }
+
     /// B-3: when the version of now cannot be kept, or the swap does not work, the app and the kept version stay as they are.
     @Test func theKeptVersionIsNeverLost() throws {
         let id = "io.github.catelixs.keepiko", files = FileManager.default
