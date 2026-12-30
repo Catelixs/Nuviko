@@ -130,7 +130,7 @@ enum Catalog {
                    slogan: ["en": "Make your icons your own.", "nl": "Maak je iconen van jezelf."],
                    summary: ["en": "Other icons for your apps and folders, folder colours, and packs that restyle your whole Mac at once.",
                              "nl": "Andere iconen voor je apps en mappen, gekleurde mappen, en pakketten die je hele Mac in één keer een nieuwe stijl geven."],
-                   minimumSystem: "14.0", symbol: "app.gift.fill", colours: ["#6FD3FF", "#B04CF0"],
+                   minimumSystem: "14.0", symbol: "folder.fill", colours: ["#6FD3FF", "#B04CF0"],
                    features: ["en": ["Other icons for apps and folders, also many at once", "Your own images, symbols, emoji or text",
                                      "Folder colours and gradients", "Ready-made styles, and packs for your whole Mac",
                                      "Your icons come back after an app updates"],
