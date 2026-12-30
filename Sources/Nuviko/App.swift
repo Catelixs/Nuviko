@@ -41,7 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }.store(in: &subscriptions)
         keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, let window = self.window, event.window === window, window.attachedSheet == nil else { return event }
-            if Search.shared.handle(event.keyCode) { return nil }
+            // Return and Escape while a letter is still being made (é, Japanese) belong to that letter.
+            if (window.firstResponder as? NSTextView)?.hasMarkedText() != true, Search.shared.handle(event.keyCode) { return nil }
             guard !(window.firstResponder is NSText) else { return event }
             return Tour.shared.handle(event) ? nil : event
         }
@@ -246,12 +247,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func update(_ sender: NSMenuItem) { if let app = app(sender) { Task { @MainActor in await hub.install(app) } } }
     @objc private func updateAll() { Task { @MainActor in await hub.updateAll() } }
     @objc private func checkNow() { Task { @MainActor in await hub.check() } }
-    @objc private func find() { if window == nil { openWindow() }; if window?.attachedSheet == nil { Search.shared.open() } }
+    @objc private func find() { showWindow(); if window?.attachedSheet == nil { Search.shared.open() } }
+    /// Also when it is only small in the Dock.
+    private func showWindow() { if window == nil || window?.isMiniaturized == true { openWindow() } }
     @objc private func goTo(_ sender: NSMenuItem) {
         guard let tab = (sender.representedObject as? String).flatMap(Tab.init), Tour.shared.step == nil, window?.attachedSheet == nil else { return }
-        if window == nil { openWindow() }
+        showWindow()
         Search.shared.close()
-        Navigation.shared.tab = tab
+        Navigation.shared.show(tab)
     }
     @objc private func showSettings() { openWindow(); Navigation.shared.tab = .settings }
     @objc private func toggleLogin() { LoginItem.set(!LoginItem.isOn); if hub.message != nil { openWindow() } }

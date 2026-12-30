@@ -54,6 +54,12 @@ final class Navigation: ObservableObject {
     /// The app the inspector looks at.
     @Published var inspected: String?
 
+    /// The page itself: the library with all apps, not the app that was open there.
+    func show(_ page: Tab) {
+        tab = page
+        detail = nil
+    }
+
     func show(_ app: CatalogApp) {
         tab = .library
         detail = app.id

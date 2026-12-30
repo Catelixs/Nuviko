@@ -108,7 +108,7 @@ final class Search: ObservableObject {
     func go(_ found: Found) {
         close()
         switch found {
-        case .page(let tab): Navigation.shared.tab = tab
+        case .page(let tab): Navigation.shared.show(tab)
         case .app(let app): Navigation.shared.show(app)
         case .setting(let setting):
             Navigation.shared.tab = setting.tab

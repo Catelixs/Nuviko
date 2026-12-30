@@ -148,8 +148,10 @@ struct UpdateSummary: View {
                 .font(.system(size: 30)).foregroundColor(!online.isOnline || unknown ? .orange : empty ? style.accentColor : none ? .green : style.accentColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(headline(updates)).font(.system(size: 16, weight: .semibold))
-                Text(online.isOnline ? detail : L("Installing and updating work again once you are online. Your apps work as usual."))
-                    .font(.system(size: 12)).foregroundColor(.secondary)
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    Text(online.isOnline ? detail : L("Installing and updating work again once you are online. Your apps work as usual."))
+                        .font(.system(size: 12)).foregroundColor(.secondary)
+                }
             }
             Spacer()
             if isRenewing { UpdateBar(part: nuviko.part) } else if hub.isChecking { ProgressView().controlSize(.small) }

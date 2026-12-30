@@ -275,9 +275,9 @@ struct WebPicture<Content: View>: View {
 enum WebPicturePhase {
     case loading, shown(NSImage), failed
 
-    /// Nothing for a page that is not there, something that is no picture, or something far too big.
+    /// Nothing for a page that is not there, something that is no picture, or something far too big or long.
     static func picture(_ data: Data, status: Int) -> NSImage? {
-        guard status == 200, data.count < 20_000_000, let image = NSImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
+        guard status == 200, data.count < 20_000_000, let image = NSImage(data: data), (0.1...10).contains(image.size.width / image.size.height) else { return nil }
         return image
     }
 }

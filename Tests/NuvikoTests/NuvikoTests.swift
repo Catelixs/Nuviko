@@ -386,6 +386,10 @@ struct NuvikoTests {
         #expect(WebPicturePhase.picture(svg, status: 404) == nil)
         #expect(WebPicturePhase.picture(Data("404: Not Found".utf8), status: 200) == nil)
         #expect(WebPicturePhase.picture(Data(), status: 200) == nil)
+        for (wide, high) in [("1000000000", "1"), ("1", "100000"), ("0", "0"), ("-5", "5"), ("NaN", "3")] {
+            let odd = Data("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(wide)\" height=\"\(high)\"><path d=\"M0 0h1v1z\"/></svg>".utf8)
+            if let size = WebPicturePhase.picture(odd, status: 200)?.size { #expect((0.1...10).contains(size.width / size.height), "\(wide)×\(high)") }
+        }
     }
 
     @Test func everyAppHasItsTextsAndPictures() {
@@ -395,10 +399,25 @@ struct NuvikoTests {
         }
     }
 
+    @Test func aPageIsThePageItselfAndNotTheAppThatWasOpen() {
+        let navigation = Navigation()
+        navigation.show(Catalog.builtIn[0]); #expect(navigation.detail == Catalog.builtIn[0].id)
+        navigation.show(Tab.library); #expect(navigation.tab == .library && navigation.detail == nil)
+    }
+
+    /// Nuviko updates itself while another app is being installed: that one is finished before Nuviko stops.
+    @Test @MainActor func nuvikoWaitsForOtherAppsBeforeItStops() async {
+        var left = 3
+        await Updates.othersAreDone { left -= 1; return left > 0 }
+        #expect(left == 0)
+        await Updates.othersAreDone { false }
+    }
+
     @Test func timesUnderAnAppAreShort() {
         defer { Translations.use("en") }
         let then = Date().addingTimeInterval(-5 * 60)
         Translations.use("en"); #expect(then.shortAgo.count < then.ago.count && then.shortAgo.contains("5"))
+        #expect(Date().shortAgo == "Just now")
         Translations.use("nl"); #expect(then.shortAgo.hasPrefix("5 min") && then.shortAgo.count < then.ago.count)
     }
 

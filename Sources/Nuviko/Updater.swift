@@ -118,8 +118,14 @@ final class Updates: ObservableObject {
             var worked = true
             // Updater.install writes what went wrong in the log. The progress already arrives on the main thread.
             do { try await Updater.install(release) { value in self?.part = value < 1 ? value : nil } } catch { worked = false }
+            if worked { await Self.othersAreDone() }
             await self?.installed(release, worked)
         }
+    }
+
+    /// Nuviko never stops in the middle of another app: that one is finished first.
+    static func othersAreDone(_ isBusy: @escaping @MainActor () -> Bool = { !Hub.shared.activity.isEmpty }) async {
+        while await isBusy() { try? await Task.sleep(nanoseconds: 200_000_000) }
     }
 
     /// Puts back the Nuviko from before the last update, and starts it.
@@ -129,6 +135,7 @@ final class Updates: ObservableObject {
         Task.detached(priority: .userInitiated) {
             do {
                 _ = try Installer.restorePrevious(name: AppInfo.name, bundleID: AppInfo.bundleID, at: Bundle.main.bundleURL)
+                await Self.othersAreDone()
                 await MainActor.run {
                     // Back on an older Nuviko: it does not install the newer one again by itself, it only tells.
                     UserDefaults.standard.set(Date(), forKey: "lastUpdateCheck")

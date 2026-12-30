@@ -111,7 +111,8 @@ private struct LaunchTile: View {
                         if state.isUpdate { Circle().fill(style.accentColor).frame(width: 14, height: 14).overlay(Circle().stroke(Color.white, lineWidth: 2)) }
                     }
                 Text(app.name).font(.system(size: 13, weight: .semibold))
-                Text(used(short: true)).font(.system(size: 11)).foregroundColor(.secondary).lineLimit(1)
+                // The time goes on while the window stays open.
+                TimelineView(.periodic(from: .now, by: 30)) { _ in Text(used(short: true)).font(.system(size: 11)).foregroundColor(.secondary).lineLimit(1) }
             }
             .padding(.vertical, 14).frame(maxWidth: .infinity)
             .background(style.shape().fill(Color(nsColor: style.box)).brightness(isHovered ? 0.04 : 0))
@@ -137,4 +138,9 @@ private struct LaunchTile: View {
         guard let date = hub.lastUsed[app.id] else { return L("Not opened yet") }
         return short ? date.shortAgo : L("Opened %@", date.ago)
     }
+}
+
+extension Date {
+    /// "5 min ago", for a small spot. Seconds would be old at once.
+    var shortAgo: String { (0..<60).contains(Date().timeIntervalSince(self)) ? L("Just now") : formatted(.relative(presentation: .named, unitsStyle: .abbreviated).locale(Translations.locale)) }
 }

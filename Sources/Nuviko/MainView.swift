@@ -67,13 +67,14 @@ struct MainView: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
-            if updates.isJustUpdated {
+            // Something that just happened or went wrong comes first; the news of this version can wait.
+            if let message = hub.message {
+                Text(message).font(.system(size: 12)).lineLimit(2)
+                Button(L("OK")) { hub.message = nil }.controlSize(.small)
+            } else if updates.isJustUpdated {
                 Text(L("Nuviko is updated to version %@.", AppInfo.version)).font(.system(size: 12))
                 OwnNotesButton()
                 Button(L("OK")) { updates.isJustUpdated = false }.controlSize(.small)
-            } else if let message = hub.message {
-                Text(message).font(.system(size: 12)).lineLimit(2)
-                Button(L("OK")) { hub.message = nil }.controlSize(.small)
             } else if AppInfo.isRunningFromDownload {
                 Text(L("Tip: drag Nuviko to Applications, so it can keep your apps up to date.")).font(.system(size: 12)).foregroundColor(.orange)
             } else if let release = updates.available, showsOwnUpdate {
@@ -122,7 +123,7 @@ private struct Sidebar: View {
     private func item(_ tab: Tab) -> some View {
         let isOn = navigation.tab == tab
         let count = tab == .updates ? hub.updates.count + (updates.available == nil ? 0 : 1) : 0
-        return Button { navigation.tab = tab; if tab == .library { navigation.detail = nil } } label: {
+        return Button { navigation.show(tab) } label: {
             HStack(spacing: 9) {
                 Image(systemName: tab.symbol).font(.system(size: 13, weight: .medium)).frame(width: 18)
                 Text(tab.title).font(.system(size: 13, weight: isOn ? .semibold : .regular))

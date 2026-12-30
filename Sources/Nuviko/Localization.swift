@@ -9,8 +9,6 @@ func L(_ english: String, _ values: CVarArg...) -> String {
 extension Date {
     /// "5 minutes ago", in the language of the window.
     var ago: String { formatted(.relative(presentation: .named).locale(Translations.locale)) }
-    /// "5 min ago", for a small spot.
-    var shortAgo: String { formatted(.relative(presentation: .named, unitsStyle: .abbreviated).locale(Translations.locale)) }
     /// "22 Dec 2026"
     var day: String { formatted(.dateTime.day().month(.abbreviated).year().locale(Translations.locale)) }
     var time: String { formatted(.dateTime.hour().minute().locale(Translations.locale)) }
@@ -94,6 +92,7 @@ enum Translations {
         "%d updates are ready": "%d updates staan klaar",
         "1 app on this Mac": "1 app op deze Mac",
         "1 change": "1 wijziging",
+        "Just now": "Zojuist",
         "Nuviko %@ is ready": "Nuviko %@ staat klaar",
         "Nuviko is being updated": "Nuviko wordt bijgewerkt",
         "A new Nuviko is ready: version %@": "Een nieuwe Nuviko staat klaar: versie %@",
