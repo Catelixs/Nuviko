@@ -1,26 +1,25 @@
 import SwiftUI
 
-/// The first page: a welcome, what needs attention, your apps one click away, and what is new.
+/// The first page: what needs attention, your apps one click away, and what is new. A welcome before the first app.
 struct HomePage: View {
     @ObservedObject var hub: Hub
     // Your order and hidden apps.
     @ObservedObject private var settings = AppSettings.shared
-    @ObservedObject private var online = NuvikoOnline.shared
     @Environment(\.style) private var style
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L("Welcome to Nuviko")).font(.system(size: 24, weight: .bold))
-                    Text(L("All apps of the family in one place: install them, open them and keep them up to date.")).font(.system(size: 13)).foregroundColor(.secondary)
+                if hub.isWelcoming {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L("Welcome to Nuviko")).font(.system(size: 24, weight: .bold))
+                        Text(L("All apps of the family in one place: install them, open them and keep them up to date.")).font(.system(size: 13)).foregroundColor(.secondary)
+                    }
                 }
                 notices
                 UpdateSummary(hub: hub).tourSpot(.summary)
                 yourApps
                 discover
-                // Checking and updating mean nothing before the first app; the style and the library are in the sidebar.
-                if !hub.installed.isEmpty { actions }
             }
             .padding(.horizontal, 24).padding(.vertical, 6).frame(maxWidth: 1100).frame(maxWidth: .infinity)
         }
@@ -49,7 +48,9 @@ struct HomePage: View {
         let apps = hub.recentlyUsed
         return VStack(alignment: .leading, spacing: 10) {
             Heading(L("Your apps"))
-            if apps.isEmpty {
+            if apps.isEmpty && !hub.installed.isEmpty {
+                Note(L("Your apps are hidden. Under Arrange in the App Library you can show them again."))
+            } else if apps.isEmpty {
                 Panel {
                     Text(L("No apps of the family on this Mac yet")).font(.system(size: 14, weight: .semibold))
                     Note(L("Look in the library and install one with a single click."))
@@ -92,24 +93,6 @@ struct HomePage: View {
             }
         }
     }
-
-    // MARK: Quick actions
-
-    private var actions: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Heading(L("Quick actions"))
-            HStack(spacing: 10) {
-                action(L("Check for new versions"), "arrow.clockwise") { Task { await hub.check() } }.disabled(hub.isChecking || !online.isOnline)
-                action(L("Update all"), "arrow.down.circle") { Task { await hub.updateAll() } }.disabled(hub.allowedUpdates.isEmpty || !hub.activity.isEmpty || !online.isOnline)
-                action(L("Change the style"), "paintpalette") { Navigation.shared.tab = .look }
-                action(L("App Library"), "square.grid.2x2") { Navigation.shared.tab = .library }
-            }
-        }
-    }
-
-    private func action(_ title: String, _ icon: String, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) { Label(title, systemImage: icon).frame(maxWidth: .infinity) }.controlSize(.large)
-    }
 }
 
 /// An installed app: a click opens it.
@@ -128,7 +111,7 @@ private struct LaunchTile: View {
                         if state.isUpdate { Circle().fill(style.accentColor).frame(width: 14, height: 14).overlay(Circle().stroke(Color.white, lineWidth: 2)) }
                     }
                 Text(app.name).font(.system(size: 13, weight: .semibold))
-                Text(used).font(.system(size: 11)).foregroundColor(.secondary).lineLimit(1)
+                Text(used(short: true)).font(.system(size: 11)).foregroundColor(.secondary).lineLimit(1)
             }
             .padding(.vertical, 14).frame(maxWidth: .infinity)
             .background(style.shape().fill(Color(nsColor: style.box)).brightness(isHovered ? 0.04 : 0))
@@ -138,6 +121,7 @@ private struct LaunchTile: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help(L("Open %@", app.name))
+        .accessibilityLabel(app.name).accessibilityValue(used(short: false))
         .contextMenu {
             Button(L("Open")) { hub.open(app) }
             if state.isUpdate { Button(L("Update")) { Task { await hub.install(app) } } }
@@ -145,11 +129,12 @@ private struct LaunchTile: View {
         }
     }
 
-    private var used: String {
+    /// Short under the icon, a whole sentence for VoiceOver.
+    private func used(short: Bool) -> String {
         if case .downloading(let part) = hub.activity[app.id] { return L("Downloading… %d%%", Int(part * 100)) }
         if hub.activity[app.id] != nil { return L("Busy…") }
         if hub.state(app).isUpdate { return L("Update ready") }
         guard let date = hub.lastUsed[app.id] else { return L("Not opened yet") }
-        return L("Opened %@", date.ago)
+        return short ? date.shortAgo : L("Opened %@", date.ago)
     }
 }

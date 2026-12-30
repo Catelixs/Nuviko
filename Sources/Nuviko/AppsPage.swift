@@ -139,7 +139,8 @@ struct UpdateSummary: View {
     var body: some View {
         let updates = hub.updates
         HStack(spacing: 14) {
-            let none = updates.isEmpty && nuviko.available == nil
+            let isRenewing = nuviko.state == .installing
+            let none = updates.isEmpty && nuviko.available == nil && !isRenewing
             // With no apps yet a green check would say "all done" while nothing has started: point to the library instead.
             let unknown = none && hub.lastCheckFailed
             let empty = none && hub.installed.isEmpty && !unknown
@@ -151,16 +152,19 @@ struct UpdateSummary: View {
                     .font(.system(size: 12)).foregroundColor(.secondary)
             }
             Spacer()
-            if hub.isChecking { ProgressView().controlSize(.small) }
+            if isRenewing { UpdateBar(part: nuviko.part) } else if hub.isChecking { ProgressView().controlSize(.small) }
             if empty && online.isOnline && !hub.isChecking {
                 // Nothing to check yet: the first step is choosing an app.
                 Button(L("Open the App Library")) { Navigation.shared.tab = .library }.buttonStyle(.borderedProminent)
             } else {
-                Button(L("Check now")) { Task { await hub.check() } }.disabled(hub.isChecking || !online.isOnline)
+                Button(L("Check now")) { Task { await hub.check() } }.disabled(hub.isChecking || isRenewing || !online.isOnline)
             }
             let allowed = hub.allowedUpdates
             if !allowed.isEmpty {
                 Button(allowed.count == 1 ? L("Update") : L("Update all (%d)", allowed.count)) { Task { await hub.updateAll() } }
+                    .buttonStyle(.borderedProminent).disabled(!hub.activity.isEmpty || !online.isOnline)
+            } else if updates.isEmpty, let release = nuviko.available {
+                Button(Updater.canInstall ? L("Update") : L("Go to download")) { nuviko.install(release) }
                     .buttonStyle(.borderedProminent).disabled(!hub.activity.isEmpty || !online.isOnline)
             }
         }
@@ -173,7 +177,8 @@ struct UpdateSummary: View {
     private func headline(_ updates: [CatalogApp]) -> String {
         if hub.lastCheck == nil && hub.isChecking { return L("Looking for new versions…") }
         if !online.isOnline { return L("You are offline") }
-        if updates.isEmpty, nuviko.available != nil { return L("A new version of %@", "Nuviko") }
+        if nuviko.state == .installing { return L("Nuviko is being updated") }
+        if updates.isEmpty, let release = nuviko.available { return L("Nuviko %@ is ready", release.version) }
         // Without an answer there may be updates we do not know of.
         if updates.isEmpty, hub.lastCheckFailed { return L("GitHub could not be reached") }
         switch updates.count {
@@ -184,6 +189,7 @@ struct UpdateSummary: View {
     }
 
     private var detail: String {
+        if nuviko.state == .installing { return L("Nuviko starts again by itself.") }
         let count = hub.installed.count
         let have = count == 0 ? L("No apps of the family on this Mac yet") : count == 1 ? L("1 app on this Mac") : L("%d apps on this Mac", count)
         guard let last = hub.lastCheck else { return have }

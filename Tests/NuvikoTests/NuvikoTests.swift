@@ -395,6 +395,13 @@ struct NuvikoTests {
         }
     }
 
+    @Test func timesUnderAnAppAreShort() {
+        defer { Translations.use("en") }
+        let then = Date().addingTimeInterval(-5 * 60)
+        Translations.use("en"); #expect(then.shortAgo.count < then.ago.count && then.shortAgo.contains("5"))
+        Translations.use("nl"); #expect(then.shortAgo.hasPrefix("5 min") && then.shortAgo.count < then.ago.count)
+    }
+
     @Test func peopleOnlySeeTheirOwnPages() {
         // The tests are not the dev build.
         #expect(!AppInfo.isDeveloper)

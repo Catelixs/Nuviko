@@ -9,6 +9,8 @@ func L(_ english: String, _ values: CVarArg...) -> String {
 extension Date {
     /// "5 minutes ago", in the language of the window.
     var ago: String { formatted(.relative(presentation: .named).locale(Translations.locale)) }
+    /// "5 min ago", for a small spot.
+    var shortAgo: String { formatted(.relative(presentation: .named, unitsStyle: .abbreviated).locale(Translations.locale)) }
     /// "22 Dec 2026"
     var day: String { formatted(.dateTime.day().month(.abbreviated).year().locale(Translations.locale)) }
     var time: String { formatted(.dateTime.hour().minute().locale(Translations.locale)) }
@@ -92,6 +94,8 @@ enum Translations {
         "%d updates are ready": "%d updates staan klaar",
         "1 app on this Mac": "1 app op deze Mac",
         "1 change": "1 wijziging",
+        "Nuviko %@ is ready": "Nuviko %@ staat klaar",
+        "Nuviko is being updated": "Nuviko wordt bijgewerkt",
         "A new Nuviko is ready: version %@": "Een nieuwe Nuviko staat klaar: versie %@",
         "A new look with one click": "Een nieuw uiterlijk met één klik",
         "A new version of %@": "Een nieuwe versie van %@",
@@ -284,7 +288,6 @@ enum Translations {
         "Automatic": "Automatisch",
         "Build": "Build",
         "Busy…": "Bezig…",
-        "Change the style": "Wijzig de stijl",
         "Check": "Controle",
         "Check installation": "Controleer installatie",
         "Clear": "Wis",
@@ -365,7 +368,6 @@ enum Translations {
         "Processor": "Processor",
         "Quarantine": "Quarantaine",
         "Questions or problems": "Vragen of problemen",
-        "Quick actions": "Snelle acties",
         "Ready to update": "Klaar om bij te werken",
         "Remove the app and its settings": "Verwijder de app en zijn instellingen",
         "Remove the app, keep my settings": "Verwijder de app, bewaar mijn instellingen",
@@ -396,7 +398,6 @@ enum Translations {
         "Today": "Vandaag",
         "Try again": "Probeer opnieuw",
         "Try other words, or look in all apps.": "Probeer andere woorden, of kijk bij alle apps.",
-        "Update all": "Werk alles bij",
         "Update channel": "Updatekanaal",
         "Update ready": "Update klaar",
         "Updates": "Updates",
@@ -572,6 +573,7 @@ enum Translations {
         "%d apps are hidden. Show…": "%d apps zijn verborgen. Tonen…",
         "1 app is hidden. Show…": "1 app is verborgen. Tonen…",
         "Arrange": "Ordenen",
+        "Your apps are hidden. Under Arrange in the App Library you can show them again.": "Je apps zijn verborgen. Bij Ordenen in de App-bibliotheek laat je ze weer zien.",
         "Arrange the apps": "Apps ordenen",
         "Choose a style file (.%@).": "Kies een stijlbestand (.%@).",
         "Compact cards": "Compacte kaarten",

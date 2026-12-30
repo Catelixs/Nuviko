@@ -219,6 +219,9 @@ final class Hub: ObservableObject {
         }
     }
 
+    /// Before the first app: the home page says welcome instead of "Home".
+    var isWelcoming: Bool { installed.isEmpty }
+
     /// The installed apps, the one opened last first.
     var recentlyUsed: [CatalogApp] {
         let hidden = Set(AppSettings.shared.values.hiddenApps)

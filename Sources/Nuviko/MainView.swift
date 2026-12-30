@@ -18,13 +18,13 @@ struct MainView: View {
             Sidebar(hub: hub, navigation: navigation).frame(width: 210)
             Rectangle().fill(Color(nsColor: style.border)).frame(width: 1)
             VStack(spacing: 0) {
-                // The home page has a welcome instead.
+                // Before the first app the home page has a welcome instead.
                 HStack {
-                    Text(navigation.tab == .home ? "" : navigation.tab.title).font(.system(size: 20, weight: .bold))
+                    Text(isWelcome ? "" : navigation.tab.title).font(.system(size: 20, weight: .bold))
                     Spacer()
                     if navigation.tab == .settings || navigation.tab == .look { FindButton() }
                 }
-                    .padding(.horizontal, 24).frame(height: navigation.tab == .home ? 24 : 56).padding(.top, 8)
+                    .padding(.horizontal, 24).frame(height: isWelcome ? 24 : 56).padding(.top, 8)
                 Group {
                     switch navigation.tab {
                     case .home: HomePage(hub: hub)
@@ -60,6 +60,11 @@ struct MainView: View {
         .id(settings.values.language)
     }
 
+    private var isWelcome: Bool { navigation.tab == .home && hub.isWelcoming }
+
+    /// The updates page has a row for Nuviko itself, and so has the card on the home page when no other app has an update.
+    private var showsOwnUpdate: Bool { navigation.tab != .updates && !(navigation.tab == .home && hub.updates.isEmpty) }
+
     private var footer: some View {
         HStack(spacing: 10) {
             if updates.isJustUpdated {
@@ -71,7 +76,7 @@ struct MainView: View {
                 Button(L("OK")) { hub.message = nil }.controlSize(.small)
             } else if AppInfo.isRunningFromDownload {
                 Text(L("Tip: drag Nuviko to Applications, so it can keep your apps up to date.")).font(.system(size: 12)).foregroundColor(.orange)
-            } else if let release = updates.available {
+            } else if let release = updates.available, showsOwnUpdate {
                 Button(L("A new Nuviko is ready: version %@", release.version)) { navigation.tab = .updates }.buttonStyle(.link).font(.system(size: 12))
             } else {
                 HStack(spacing: 6) {
@@ -101,13 +106,14 @@ private struct Sidebar: View {
                     .background(RoundedRectangle(cornerRadius: 5).fill(access.isUnlocked ? Color.orange.opacity(0.45) : style.accentColor.opacity(0.28)))
             }
             .padding(.horizontal, 10).padding(.top, 48).padding(.bottom, 14)
-            ForEach(Tab.forEveryone, id: \.self) { item($0) }
+            ForEach(Tab.forEveryone.filter { $0 != .settings }, id: \.self) { item($0) }
             if AppInfo.showsDeveloper {
-                Text(L("Developer").uppercased()).font(.system(size: 10, weight: .semibold)).foregroundColor(.orange)
+                Text(L("Developer").uppercased()).font(.system(size: 10, weight: .semibold)).foregroundColor(.secondary)
                     .padding(.horizontal, 10).padding(.top, 18).padding(.bottom, 4)
                 ForEach(Tab.forDevelopers, id: \.self) { item($0) }
             }
             Spacer()
+            item(.settings).padding(.bottom, 12)
         }
         .padding(.horizontal, 10)
         .background(Color(nsColor: style.box).opacity(0.6))
