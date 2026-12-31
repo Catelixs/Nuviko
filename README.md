@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/Catelixs/Nuviko/releases/latest"><img src="docs/images/readme/hero-en.svg" width="100%" alt="Nuviko: all our Mac apps, one place. The App Library with Velieko, Curviko, Widiko, Ikooniko and Dockiko"></a>
+<a href="https://github.com/Catelixs/Nuviko/releases/latest"><img src="docs/images/readme/hero-en.svg" width="100%" alt="Nuviko: all our Mac apps, one place. Home, with your apps in one list and the ones you do not have yet below it"></a>
 
 # Nuviko
 
@@ -32,9 +32,9 @@ New apps show up in Nuviko by themselves.
 
 ## What Nuviko does for you
 
-<img src="docs/images/readme/updates-en.svg" width="100%" alt="Everything updated with one click: the Updates page with two updates ready">
+<img src="docs/images/readme/updates-en.svg" width="100%" alt="Everything updated with one click: Home with two updates ready">
 
-**Update all** does them in one go, and you see how far each one is. Nuviko looks once a day, and can also do it by itself for apps that are not open.
+**Home tells you in one sentence how things stand.** *Update all* does them in one go, and you see how far each one is. Nuviko looks once a day, and can also do it by itself for apps that are not open.
 
 <br>
 
@@ -44,7 +44,7 @@ Choose a theme, colours, corners, letters and even the progress bar. **One click
 
 <br>
 
-<img src="docs/images/readme/back-en.svg" width="100%" alt="Changed your mind? Put the previous version back from the history">
+<img src="docs/images/readme/back-en.svg" width="100%" alt="Changed your mind? Put the previous version back from the page of the app">
 
 Every update keeps the version you had. One click puts it back, and your settings stay.
 
@@ -56,7 +56,9 @@ Every update keeps the version you had. One click puts it back, and your setting
 - **Checked before it is installed:** every download is compared with GitHub's SHA-256, and the signature and the app itself are checked too.
 - **Forgotten downloads:** an app you left in Downloads? Nuviko moves it to Applications, or puts the extra copy in the Trash.
 - **Menu bar:** the number of updates and every app one click away.
-- **Arrange your library:** your own order, small or large cards, and hide what you don't use.
+- **Your own order:** drag your apps the way you like, and hide what you don't use.
+- **Know how much room it takes:** the size is there before you install, and after.
+- **Buttons that explain themselves:** hold your mouse still over a button, slider or switch and read what it does.
 - **Your styles:** save the look you made, or share it as a file.
 - **English and Dutch:** follows your Mac, or choose yourself.
 </details>
