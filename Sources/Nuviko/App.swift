@@ -292,7 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         edit.addItem(.separator())
         add(edit, L("Find a setting") + "…", #selector(find), "f")
 
-        // ⌘1 to ⌘5, in the order of the sidebar.
+        // ⌘1 to ⌘3, in the order of the sidebar.
         let go = submenu(L("Go to"))
         for (index, tab) in Tab.forEveryone.enumerated() {
             let item = add(go, tab.title, #selector(goTo(_:)), "\(index + 1)")

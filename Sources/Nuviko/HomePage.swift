@@ -60,7 +60,7 @@ struct HomePage: View {
         if !new.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 // At the first start the title above already says it.
-                if !hub.isWelcoming { Heading(L("Not on this Mac yet")) }
+                if !hub.isWelcoming || !hub.yours.isEmpty || nuviko.available != nil { Heading(L("Not on this Mac yet")) }
                 let open = hasChosen || !hub.isWelcoming ? opened : new.first?.id
                 VStack(spacing: 0) {
                     ForEach(Array(new.enumerated()), id: \.element.id) { index, app in
@@ -79,7 +79,7 @@ struct HomePage: View {
     }
 
     @ViewBuilder private var hiddenApps: some View {
-        let hidden = hub.apps.count - hub.arranged.count
+        let shown = Set((hub.arranged + hub.yours).map(\.id)), hidden = hub.apps.filter { !shown.contains($0.id) }.count
         if hidden > 0 {
             Button(hidden == 1 ? L("1 app is hidden. Show…") : L("%d apps are hidden. Show…", hidden)) { arranging = true }
                 .buttonStyle(.link).font(.system(size: 12)).frame(maxWidth: .infinity, alignment: .center)
@@ -91,7 +91,8 @@ extension Hub {
     /// The list on Home: updates first, the rest in your own order, so every app stays where you expect it.
     var yours: [CatalogApp] {
         let here = arranged.filter { installed[$0.id] != nil || workingCopies[$0.id] != nil }
-        return here.filter { state($0).isUpdate } + here.filter { !state($0).isUpdate }
+        // A hidden app comes back while it has an update: the title and "Update all" count it too.
+        return ordered.filter { state($0).isUpdate } + here.filter { !state($0).isUpdate }
     }
     var notHere: [CatalogApp] { arranged.filter { installed[$0.id] == nil && workingCopies[$0.id] == nil } }
 }

@@ -110,6 +110,15 @@ extension View {
 }
 
 extension View {
+    /// The colour behind the pages at the left. In a theme with colours, a picture or snow it fades away towards the page:
+    /// a hard line there would cut the background, and everything that moves over it, in two.
+    func familySide(_ fill: Color, fades: Bool) -> some View {
+        background(LinearGradient(stops: [.init(color: fill, location: 0), .init(color: fill, location: fades ? 0.45 : 1), .init(color: fades ? fill.opacity(0) : fill, location: 1)],
+                                  startPoint: .leading, endPoint: .trailing))
+    }
+}
+
+extension View {
     /// Hold the mouse still on a slider, switch or button: in one short line what it does. VoiceOver reads it too.
     @ViewBuilder func explained(_ text: String?) -> some View {
         if let text { help(text).onAppear(perform: FamilyHint.appearSooner) } else { self }

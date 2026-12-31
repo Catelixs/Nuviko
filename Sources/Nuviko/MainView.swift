@@ -125,7 +125,7 @@ private struct Sidebar: View {
             item(.settings).padding(.bottom, 12)
         }
         .padding(.horizontal, 10)
-        .background(style.tintsCards ? (FamilyColour.app("nuviko") ?? .clear).opacity(style.dark ? 0.10 : 0.07) : Color(nsColor: style.box).opacity(0.6))
+        .familySide(style.tintsCards ? (FamilyColour.app("nuviko") ?? .clear).opacity(style.dark ? 0.10 : 0.07) : Color(nsColor: style.box).opacity(0.6), fades: !style.tintsCards)
     }
 
     private func item(_ tab: Tab) -> some View {
