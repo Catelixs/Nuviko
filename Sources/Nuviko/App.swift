@@ -116,7 +116,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             new.isReleasedWhenClosed = false
             new.delegate = self
             new.appearance = settings.values.uiAppearance.appearance
-            new.contentView = NSHostingView(rootView: MainView())
+            // The window has its own smallest size. Without this SwiftUI measures the whole page again at every step of a
+            // moving bar, which took most of a processor core.
+            let content = NSHostingView(rootView: MainView())
+            content.sizingOptions = []
+            new.contentView = content
             new.contentMinSize = NSSize(width: 1060, height: 680)
             new.center()
             new.setFrameAutosaveName("Main")

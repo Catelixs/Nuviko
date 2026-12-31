@@ -92,6 +92,8 @@ enum AppState: Equatable {
     /// Needs a newer macOS.
     case tooOld(String)
     case unreachable
+    /// Looking every day is off, and nobody looked since the start.
+    case notChecked
     /// Only for the makers: a build of their own, outside the Applications folder. Nuviko does not touch it.
     case workingCopy(String?)
 
@@ -125,6 +127,8 @@ final class Hub: ObservableObject {
     /// GitHub could not be asked about one or more apps the last time: what is known may be old.
     @Published private(set) var lastCheckFailed = false
     @Published var message: String?
+    /// The apps in the message that they are installed, while it is still there.
+    private var welcomed: (names: [String], text: String?) = ([], nil)
     /// What went wrong with an app the last time, in plain words, until it is tried again.
     @Published private(set) var failures: [String: String] = [:]
     /// What "Try again" does after a failure, when that is not installing the newest version.
@@ -187,7 +191,10 @@ final class Hub: ObservableObject {
         }
         if let version { return isChecking && lastCheck == nil ? .checking : .installed(version) }
         if unpublished.contains(app.id) { return .comingSoon }
-        return isChecking || lastCheck == nil ? .checking : .unreachable
+        if isChecking { return .checking }
+        guard lastCheck == nil else { return .unreachable }
+        // Right after the start the daily check is on its way; without it nobody is looking, so do not say so.
+        return AppSettings.shared.values.checksForUpdates && !SafeStart.isOn ? .checking : .notChecked
     }
 
     var updates: [CatalogApp] { apps.filter { state($0).isUpdate } }
@@ -392,7 +399,7 @@ final class Hub: ObservableObject {
             // Back to an older one: it stays there until you update it yourself. The newest one: it updates by itself again.
             AppSettings.shared.change { $0.held[app.id] = isOlder ? release.version : nil }
             if existing == nil {
-                message = L("%@ is installed. Have fun!", app.name)
+                welcome(app)
                 Installer.reopen(place, inBackground: false)
             } else {
                 message = L("%@ is updated to version %@.", app.name, release.version)
@@ -403,6 +410,21 @@ final class Hub: ObservableObject {
             fail(app, category, error, from: old, to: release.version)
             if wasOpen, let existing { Installer.reopen(existing, inBackground: true) }
         }
+    }
+
+    /// Installing a few apps in a row: one message that names them all, instead of only the last one.
+    @MainActor private func welcome(_ app: CatalogApp) {
+        if message == nil || message != welcomed.text { welcomed.names = [] }
+        welcomed.names.append(app.name)
+        welcomed.text = Self.welcomeText(welcomed.names)
+        message = welcomed.text
+    }
+
+    static func welcomeText(_ names: [String]) -> String {
+        guard names.count > 1 else { return L("%@ is installed. Have fun!", names.first ?? "") }
+        let list = ListFormatter()
+        list.locale = Translations.locale
+        return L("%@ are installed. Have fun!", list.string(from: names) ?? names.joined(separator: ", "))
     }
 
     /// Plain words for the user, the details for the logs.

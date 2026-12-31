@@ -214,8 +214,16 @@ enum Installer {
 
     // MARK: - Downloading
 
-    private final class Watcher: NSObject, @unchecked Sendable {
+    final class Watcher: NSObject, @unchecked Sendable {
         var observation: NSKeyValueObservation?
+        /// The last whole percent that was told.
+        private var told = -1
+
+        func isNew(_ part: Double) -> Bool {
+            let percent = part < 1 ? Int(part * 100) : 100
+            defer { told = percent }
+            return percent != told
+        }
     }
 
     /// Not much more than GitHub said it is; without a size, never more than 2 GB. So nothing can fill the disk before the check.
@@ -240,6 +248,8 @@ enum Installer {
                     return
                 }
                 let part = value.fractionCompleted
+                // A fast download reports hundreds of small steps a second, and every step draws the page again.
+                guard watcher.isNew(part) else { return }
                 DispatchQueue.main.async { progress(part) }
             }
             task.resume()

@@ -52,6 +52,33 @@ struct NuvikoTests {
         }
     }
 
+    /// /menstest: a fast download told every small step, and each one drew the whole page again.
+    @Test func aDownloadTellsEveryPercentOnce() {
+        let watcher = Installer.Watcher()
+        let told = (0...10_000).filter { watcher.isNew(Double($0) / 10_000) }.count
+        #expect(told == 101)
+        #expect(!watcher.isNew(1))
+    }
+
+    /// /menstest: five apps in a row; the message only named the last one.
+    @Test func theWelcomeNamesEveryNewApp() {
+        #expect(Hub.welcomeText(["Velieko"]).contains("Velieko"))
+        let all = Hub.welcomeText(["Velieko", "Curviko", "Widiko"])
+        #expect(["Velieko", "Curviko", "Widiko"].allSatisfy(all.contains))
+    }
+
+    /// /menstest: with the daily check off, the library said "Looking on GitHub…" forever.
+    @Test @MainActor func nobodyLooksMeansNobodyLooks() {
+        let hub = Hub.shared, was = AppSettings.shared.values.checksForUpdates
+        defer { AppSettings.shared.change { $0.checksForUpdates = was } }
+        let app = hub.apps[0]
+        guard hub.lastCheck == nil, hub.releases[app.id] == nil else { return }
+        AppSettings.shared.change { $0.checksForUpdates = false }
+        #expect(hub.state(app) == .notChecked)
+        AppSettings.shared.change { $0.checksForUpdates = true }
+        #expect(hub.state(app) == .checking)
+    }
+
     @Test func builtInAppsAreTrusted() {
         #expect(Catalog.builtIn.count == 5)
         #expect(Catalog.builtIn.allSatisfy { $0.isTrusted })

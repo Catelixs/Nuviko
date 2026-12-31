@@ -349,6 +349,14 @@ struct AppCard: View {
     }
 
     private func stateLine(_ state: AppState) -> String {
+        // Next to the bar there is only room for the version.
+        if hub.activity[app.id] != nil {
+            switch state {
+            case .notInstalled(let release): return L("Version %@", release.version)
+            case .update(let old, let release): return L("Version %@ → %@", old, release.version)
+            default: return AppState.line(state)
+            }
+        }
         switch state {
         case .notInstalled(let release): return AppState.line(state) + (release.size > 0 ? " · " + Diagnostics.bytes(Int64(release.size)) : "")
         default: return AppState.line(state)
@@ -362,6 +370,7 @@ extension AppState {
         func date(_ release: GitHub.Release) -> String { release.date.map { " · " + $0.day } ?? "" }
         switch state {
         case .checking: return L("Looking on GitHub…")
+        case .notChecked: return L("Not looked for a version yet")
         case .comingSoon: return L("Not published yet. Come back soon!")
         case .notInstalled(let release): return L("Version %@", release.version) + date(release)
         case .upToDate(let version), .installed(let version): return L("Version %@", version)
@@ -459,6 +468,8 @@ struct AppActions: View {
             Button(L("Open")) { hub.open(app) }.buttonStyle(.borderedProminent)
         // Not out yet: there may be no page on GitHub at all, so no link that goes nowhere.
         case .comingSoon: EmptyView()
+        case .notChecked:
+            Button(L("Check now")) { Task { await hub.check() } }.disabled(!online.isOnline)
         case .tooOld, .unreachable, .checking:
             Button(L("On GitHub")) { NSWorkspace.shared.open(app.page) }
         }
