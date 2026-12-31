@@ -1,21 +1,5 @@
 import SwiftUI
 
-/// The soft area of a card about one app: the box of the theme with a little of the colour of that app.
-struct CardFill: View {
-    var app: CatalogApp?
-    /// For Nuviko itself, which is not in the list of apps.
-    var id = ""
-    let isHovered: Bool
-    @Environment(\.style) private var style
-
-    var body: some View {
-        let colour = FamilyColour.app(app?.id ?? id) ?? app?.colours.first.map { Color(hex: $0) } ?? .clear
-        style.shape().fill(Color(nsColor: style.box))
-            .overlay(style.shape().fill(colour.opacity(!style.tintsCards ? 0 : style.dark ? 0.17 : 0.13)))
-            .brightness(isHovered ? (style.dark ? 0.04 : -0.02) : 0)
-    }
-}
-
 /// A rounded box in the style of the theme.
 struct Panel<Content: View>: View {
     var spacing = 12.0
@@ -189,27 +173,6 @@ struct Note: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View { Text(text).font(.system(size: 12)).foregroundColor(.quiet).fixedSize(horizontal: false, vertical: true) }
-}
-
-/// A choice in a row above a list.
-struct Chip: View {
-    let title: String
-    let icon: String
-    let isOn: Bool
-    let choose: () -> Void
-    @Environment(\.style) private var style
-
-    var body: some View {
-        Button(action: choose) {
-            HStack(spacing: 5) { Image(systemName: icon).font(.system(size: 11)); Text(title).font(.system(size: 12, weight: isOn ? .semibold : .regular)) }
-                .padding(.horizontal, 11).frame(height: 30).fixedSize()
-                .foregroundColor(isOn ? style.onAccent : .primary)
-                .background(Capsule().fill(isOn ? style.accentColor : Color(nsColor: style.box)))
-                .overlay(Capsule().strokeBorder(Color(nsColor: style.border), lineWidth: isOn ? 0 : 1))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
-    }
 }
 
 /// A colour with ready-made choices and one of your own.

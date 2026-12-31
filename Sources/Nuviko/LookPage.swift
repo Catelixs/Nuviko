@@ -161,14 +161,11 @@ struct LookPage: View {
                    hint: L("0 is square. The standard is 14."))
             Amount(title: L("Solid panels"), value: bind(\.panels), range: 0...1, percent: true,
                    hint: L("Lower lets the background shine through. 50 % is as the theme meant it."))
-            Amount(title: L("Card size"), value: bind(\.pictures), range: UILook.pictureRange,
-                   hint: L("How wide the app cards in the library are at least. The standard is 138."))
         }
         Panel {
             MenuRow(L("Font"), bind(\.letters), UILook.Letters.allCases.map { ($0, $0.title) })
             MenuRow(L("Moving effect"), bind(\.effect), UILook.Effect.allCases.map { ($0, $0.title) })
             Note(L("Snow, stars, rain or mist that moves over the background."))
-            SwitchRow(L("Names below the pictures"), bind(\.showsNames))
         }
         styles
         standard

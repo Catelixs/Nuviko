@@ -216,7 +216,7 @@ struct NuvikoTests {
     /// Every setting ⌘F knows is still on its page, under that name.
     @Test func whatSearchFindsIsStillThere() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/Nuviko")
-        let files: [Tab: [String]] = [.settings: ["MainView", "Updater"], .updates: ["UpdatesPage"], .look: ["LookPage"]]
+        let files: [Tab: [String]] = [.settings: ["MainView", "Updater", "UpdateSettings"], .look: ["LookPage"]]
         for setting in Setting.all {
             let code = try (files[setting.tab] ?? []).map { try String(contentsOf: sources.appendingPathComponent($0 + ".swift"), encoding: .utf8) }.joined()
             let name = NSRegularExpression.escapedPattern(for: "L(\"\(setting.title)\")")
@@ -229,7 +229,7 @@ struct NuvikoTests {
         func first(_ query: String) -> String? { Found.find(query, tabs: Tab.forEveryone, apps: Catalog.builtIn).first?.id }
         #expect(first("donker") == "look|Start with a theme" && first("DARK mode") == "look|Start with a theme")
         #expect(first("taal") == "settings|Language" && first("curv") == "app|curviko")
-        #expect(first("automatisch bijwerken") == "updates|Install updates by itself")
+        #expect(first("automatisch bijwerken") == "settings|Install updates by itself")
         #expect(first("ronde hoeken") == "look|Round corners")
         #expect(Found.find("   ").isEmpty && Found.find("xyzzy", apps: Catalog.builtIn).isEmpty)
         #expect(Found.find(String(repeating: "a ", count: 100_000), apps: Catalog.builtIn).count < 100)
@@ -622,7 +622,7 @@ struct NuvikoTests {
     @Test func aPageIsThePageItselfAndNotTheAppThatWasOpen() {
         let navigation = Navigation()
         navigation.show(Catalog.builtIn[0]); #expect(navigation.detail == Catalog.builtIn[0].id)
-        navigation.show(Tab.library); #expect(navigation.tab == .library && navigation.detail == nil)
+        navigation.show(Tab.home); #expect(navigation.tab == .home && navigation.detail == nil)
     }
 
     /// Nuviko updates itself while another app is being installed: that one is finished before Nuviko stops.
@@ -633,13 +633,31 @@ struct NuvikoTests {
         await Updates.othersAreDone { false }
     }
 
-    @Test func timesUnderAnAppAreShort() {
-        defer { Translations.use("en") }
-        let then = Date().addingTimeInterval(-5 * 60)
-        Translations.use("en"); #expect(then.shortAgo.count < then.ago.count && then.shortAgo.contains("5"))
-        #expect(Date().shortAgo == "Just now")
-        Translations.use("nl"); #expect(then.shortAgo.hasPrefix("5 min") && then.shortAgo.count < then.ago.count)
+    /// The title of Home says the most important thing, also when a few things are true at once.
+    @Test func theTitleOfHomeSaysHowThingsStand() {
+        Translations.use("en")
+        func title(_ change: (inout HomeStatus) -> Void) -> String { var status = HomeStatus(); change(&status); return status.title }
+        #expect(title { _ in } == "Everything is up to date")
+        #expect(title { $0.updates = ["Velieko"] } == "Velieko has an update")
+        #expect(title { $0.updates = ["Velieko", "Widiko"]; $0.failed = true } == "2 updates are ready")
+        #expect(title { $0.updates = ["Velieko"]; $0.busy = ["Velieko"] } == "Busy with Velieko…")
+        #expect(title { $0.updates = ["Velieko"]; $0.isOnline = false } == "You are offline")
+        #expect(title { $0.failed = true } == "GitHub could not be reached")
+        // Never "up to date" when nobody looked.
+        #expect(title { $0.wasChecked = false } == "Your apps" && title { $0.wasChecked = false; $0.isChecking = true } == "Looking for new versions…")
+        #expect(title { $0.hasApps = false; $0.failed = true } == "Pick your first app")
+        #expect(title { $0.isRenewing = true; $0.busy = ["Velieko"] } == "Nuviko is being updated")
     }
+
+    @Test func theFirstNewsFitsOnOneLine() {
+        #expect(ReleaseNotes.firstLine("> **Beta**\n\n## New\n- **Clock:** behind the hills\n- more") == "Clock: behind the hills")
+        #expect(ReleaseNotes.firstLine("  \n") == nil && ReleaseNotes.firstLine("## Only a heading") == nil)
+    }
+
+    @Test func everyAppHasAPictureForWhoDoesNotHaveIt() {
+        for app in Catalog.builtIn { #expect(AppIcons.preview(app).map { $0.size.width > $0.size.height * 2 } == true, "\(app.name)") }
+    }
+
 
     @Test func peopleOnlySeeTheirOwnPages() {
         // The tests are not the dev build.

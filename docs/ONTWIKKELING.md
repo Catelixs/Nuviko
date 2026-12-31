@@ -15,7 +15,7 @@ Omgevingsvariabelen, handig bij testen:
 - `NUVIKO_HOME`: een andere map voor instellingen en de cache van GitHub. Dan haalt Nuviko ook de lijst niet van GitHub.
 - `NUVIKO_APPLICATIONS` (debug): installeren en zoeken in deze map in plaats van Apps.
 - `NUVIKO_GITHUB` (debug): antwoorden van GitHub uit een map, zoals `repos/catelixs/Curviko/releases/latest.json`.
-- `NUVIKO_TAB` (debug): begin op deze pagina (`home`, `library`, `updates`, `look`, `settings`, en ontgrendeld `developer`, `inspector`, `logs`, `releases`).
+- `NUVIKO_TAB` (debug): begin op deze pagina (`home`, `look`, `settings`, en ontgrendeld `developer`, `inspector`, `logs`, `releases`).
 - `NUVIKO_APP` (debug): open meteen de pagina van deze app (zoals `curviko`), of bekijk hem in de inspector.
 
 ## De apps
@@ -49,7 +49,7 @@ niet veranderde (304) telt niet mee. Eén keer zoeken is één vraag per app plu
 
 ## Eén app, Developer Mode met code
 
-- Er is één Nuviko voor iedereen: Home, App-bibliotheek, Updates, App-stijl en Instellingen.
+- Er is één Nuviko voor iedereen: Home (alle apps, ook installeren en bijwerken), App-stijl en Instellingen.
 - Wie ontgrendeld is (zie Toegang), krijgt **Developer Mode**, aan en uit te zetten bij Instellingen. Dan komen er in de
   zijbalk Dashboard, App-inspector, Integraties, Logs en Releases bij. `AppInfo.isDeveloper` = ontgrendeld;
   `AppInfo.showsDeveloper` = dat plus Developer Mode.
@@ -128,7 +128,7 @@ en de laatste commit. Er wordt niets veranderd.
 
 ## Venster
 
-- Een zijbalk met de pagina's (`Tab` in `Hub.swift`). De bibliotheek opent de pagina van een app via
+- Een zijbalk met de pagina's (`Tab` in `Hub.swift`). Home opent de pagina van een app via
   `Navigation.detail`, de inspector kijkt naar `Navigation.inspected`.
 - Gewone gebruikers zien geen technische details: een fout krijgt nette woorden in `Hub.failures`, de details gaan naar het log.
 - `Look.swift`, `LookPage.swift`, `Controls.swift`, `Tour.swift` en een deel van `Updater.swift` komen uit Ikooniko en Widiko;

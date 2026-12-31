@@ -263,11 +263,9 @@ struct Preferences: Codable, Equatable {
     var held: [String: String] = [:]
     /// The page the window opens with.
     var startPage = Tab.home.rawValue
-    /// Smaller cards in the library: more apps at a glance.
-    var compactCards = false
     /// Your own order of the apps, by id; apps that are not in it come after, in the usual order.
     var appOrder: [String] = []
-    /// Apps you do not want to see in the library and on Home. They are still updated when installed.
+    /// Apps you do not want to see on Home. They are still updated when installed.
     var hiddenApps: [String] = []
     /// The menu bar icon shows the number of updates next to it.
     var menuShowsCount = true
@@ -287,7 +285,7 @@ struct Preferences: Codable, Equatable {
         projectsFolder = c.value(.projectsFolder, projectsFolder)
         developerMode = c.value(.developerMode, developerMode); logsDebug = c.value(.logsDebug, logsDebug)
         held = c.value(.held, held)
-        startPage = c.value(.startPage, startPage); compactCards = c.value(.compactCards, compactCards)
+        startPage = c.value(.startPage, startPage)
         appOrder = c.value(.appOrder, appOrder); hiddenApps = c.value(.hiddenApps, hiddenApps)
         menuShowsCount = c.value(.menuShowsCount, menuShowsCount); lastVersion = c.value(.lastVersion, lastVersion)
         savedStyles = Array(c.value(.savedStyles, savedStyles).prefix(SavedStyle.most))

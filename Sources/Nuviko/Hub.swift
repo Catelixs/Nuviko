@@ -3,11 +3,11 @@ import Combine
 
 /// Which page the window shows.
 enum Tab: String, CaseIterable {
-    case home, library, updates, look, settings
+    case home, look, settings
     /// Only in Developer Mode.
     case developer, inspector, integrations, logs, releases
 
-    static let forEveryone: [Tab] = [.home, .library, .updates, .look, .settings]
+    static let forEveryone: [Tab] = [.home, .look, .settings]
     static let forDevelopers: [Tab] = [.developer, .inspector, .integrations, .logs, .releases]
 
     /// What the sidebar shows now.
@@ -18,8 +18,6 @@ enum Tab: String, CaseIterable {
     var title: String {
         switch self {
         case .home: return L("Home")
-        case .library: return L("App Library")
-        case .updates: return L("Updates")
         case .look: return L("App style")
         case .settings: return L("Settings")
         case .developer: return L("Dashboard")
@@ -33,8 +31,6 @@ enum Tab: String, CaseIterable {
     var symbol: String {
         switch self {
         case .home: return "house"
-        case .library: return "square.grid.2x2"
-        case .updates: return "arrow.down.circle"
         case .look: return "paintpalette"
         case .settings: return "gearshape"
         case .developer: return "gauge.with.dots.needle.67percent"
@@ -48,25 +44,25 @@ enum Tab: String, CaseIterable {
 
 final class Navigation: ObservableObject {
     static let shared = Navigation()
-    @Published var tab = Tab.home { didSet { if tab != .library { detail = nil } } }
-    /// The app whose page is open in the library.
+    @Published var tab = Tab.home { didSet { if tab != .home { detail = nil } } }
+    /// The app whose page is open on Home.
     @Published var detail: String?
     /// The app the inspector looks at.
     @Published var inspected: String?
 
-    /// The page itself: the library with all apps, not the app that was open there.
+    /// The page itself: Home with all apps, not the app that was open there.
     func show(_ page: Tab) {
         tab = page
         detail = nil
     }
 
     func show(_ app: CatalogApp) {
-        tab = .library
+        tab = .home
         detail = app.id
     }
 }
 
-/// One finished install or update, for the history on the updates page.
+/// One finished install or update, for the history in the settings.
 struct HistoryEntry: Codable, Identifiable, Equatable {
     var id = UUID()
     let date: Date
@@ -257,12 +253,6 @@ final class Hub: ObservableObject {
     /// Before the first app: the home page says welcome instead of "Home".
     var isWelcoming: Bool { installed.isEmpty }
 
-    /// The installed apps, the one opened last first.
-    var recentlyUsed: [CatalogApp] {
-        let hidden = Set(AppSettings.shared.values.hiddenApps)
-        return installedApps.filter { !hidden.contains($0.id) }.sorted { (lastUsed[$0.id] ?? .distantPast) > (lastUsed[$1.id] ?? .distantPast) }
-    }
-
     /// All apps in your own order, hidden ones too.
     var ordered: [CatalogApp] {
         let order = AppSettings.shared.values.appOrder
@@ -277,7 +267,7 @@ final class Hub: ObservableObject {
         }.map(\.element)
     }
 
-    /// What the library and Home show: your order, without the apps you hid.
+    /// What Home shows: your order, without the apps you hid.
     var arranged: [CatalogApp] {
         let hidden = Set(AppSettings.shared.values.hiddenApps)
         return ordered.filter { !hidden.contains($0.id) }

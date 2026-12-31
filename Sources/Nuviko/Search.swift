@@ -43,9 +43,9 @@ struct Setting: Identifiable, Equatable {
         .init(tab: .settings, title: "Source code", words: "github open source broncode"),
         .init(tab: .settings, title: "Questions or problems", words: "report bug help idea contact melden fout hulp idee"),
         .init(tab: .settings, title: "Like the apps?", words: "coffee donate support ko-fi koffie doneren steunen trakteren"),
-        .init(tab: .updates, title: "Look for new versions every day", words: "automatic check daily automatisch controleren dagelijks"),
-        .init(tab: .updates, title: "Install updates by itself", words: "automatic update automatisch bijwerken"),
-        .init(tab: .updates, title: "History", words: "put back previous undo update terugzetten vorige versie ongedaan"),
+        .init(tab: .settings, title: "Look for new versions every day", words: "updates automatic check daily automatisch controleren dagelijks"),
+        .init(tab: .settings, title: "Install updates by itself", words: "automatic update automatisch bijwerken"),
+        .init(tab: .settings, title: "History", words: "put back previous undo update terugzetten vorige versie ongedaan"),
         .init(tab: .look, title: "Start with a theme", words: "light dark mode night appearance system licht donker nacht weergave blur frost snow space aurora sunset midnight blue green sneeuw ruimte poollicht zonsondergang middernacht blauw groen"),
         .init(tab: .look, title: "Surprise me", words: "random new look willekeurig verrassing"),
         .init(tab: .look, title: "Progress bar", words: "download shape ring wavy percentage colour color vorm golvend kleur"),
@@ -53,10 +53,8 @@ struct Setting: Identifiable, Equatable {
         .init(tab: .look, title: "Background", words: "wallpaper colour color achtergrond kleur"),
         .init(tab: .look, title: "Round corners", words: "square radius recht vierkant afgerond"),
         .init(tab: .look, title: "Solid panels", words: "transparent transparency see-through doorzichtig transparant doorschijnend"),
-        .init(tab: .look, title: "Card size", words: "large small big wide groot klein breed"),
         .init(tab: .look, title: "Font", words: "letters text typeface tekst"),
         .init(tab: .look, title: "Moving effect", words: "snow stars rain mist animation sneeuw sterren regen animatie"),
-        .init(tab: .look, title: "Names below the pictures", words: "labels titles titels"),
         .init(tab: .look, title: "Your styles", words: "save share file open bewaren opslaan delen bestand"),
         .init(tab: .look, title: "Back to the standard look", words: "reset default undo everything herstellen standaard alles ongedaan")
     ]

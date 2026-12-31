@@ -15,7 +15,7 @@ final class QuietWindow: NSWindow {
 
 /// Debug builds only: drive Nuviko from a file, for trying things without clicking.
 /// NUVIKO_REMOTE=/path/file; each line written there is done once:
-/// `tab library`, `detail velieko`, `install velieko [1.3.3]`, `update all`, `restore velieko`,
+/// `tab look`, `detail velieko`, `install velieko [1.3.3]`, `update all`, `restore velieko`,
 /// `remove velieko [settings]`, `check`, `tour next`, `tour finish`, `message`, `close` (the window), `size 1140 1500`, `selfupdate`.
 @MainActor enum Remote {
     static func start() {
@@ -66,7 +66,7 @@ final class QuietWindow: NSWindow {
         Log.info(.app, "Remote: \(words.joined(separator: " "))")
         switch words.first {
         case "tab": if let tab = words.count > 1 ? Tab(rawValue: words[1]) : nil { Navigation.shared.tab = tab }
-        case "detail": Navigation.shared.tab = .library; Navigation.shared.detail = words.count > 1 ? words[1] : nil
+        case "detail": Navigation.shared.tab = .home; Navigation.shared.detail = words.count > 1 ? words[1] : nil
         case "check": await hub.check()
         case "install":
             guard let app = app(1) else { return }
@@ -114,7 +114,7 @@ final class QuietWindow: NSWindow {
         case "message": hub.message = nil
         // Stress tests: many changes or messages in a very short time.
         case "toggle":
-            for _ in 0..<(Int(words.last ?? "") ?? 50) { AppSettings.shared.change { $0.compactCards.toggle() } }
+            for _ in 0..<(Int(words.last ?? "") ?? 50) { AppSettings.shared.change { $0.menuShowsCount.toggle() } }
         case "flood":
             let id = app(1)?.bundleID ?? "io.github.catelixs.curviko"
             for _ in 0..<(Int(words.last ?? "") ?? 200) {

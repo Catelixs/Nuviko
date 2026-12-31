@@ -1,133 +1,6 @@
 import SwiftUI
 
-/// Every app of the family, to search and filter. A click on an app opens its own page.
-struct LibraryPage: View {
-    @ObservedObject var hub: Hub
-    @ObservedObject private var navigation = Navigation.shared
-    @ObservedObject private var settings = AppSettings.shared
-    @ObservedObject private var updates = Updates.shared
-    @Local private var search = ""
-    @Local private var filter = Filter.all
-    @Local private var arranging = false
-
-    enum Filter: CaseIterable {
-        case all, installed, notInstalled, updates
-
-        var title: String {
-            switch self {
-            case .all: return L("All apps")
-            case .installed: return L("Installed")
-            case .notInstalled: return L("Not installed")
-            case .updates: return L("Updates")
-            }
-        }
-        var icon: String {
-            switch self {
-            case .all: return "square.grid.2x2"
-            case .installed: return "checkmark.circle"
-            case .notInstalled: return "arrow.down.circle"
-            case .updates: return "arrow.triangle.2.circlepath"
-            }
-        }
-    }
-
-    private var shown: [CatalogApp] {
-        let words = search.trimmingCharacters(in: .whitespaces).lowercased()
-        return hub.arranged.filter { app in
-            let fits: Bool
-            switch filter {
-            case .all: fits = true
-            case .installed: fits = hub.installed[app.id] != nil || hub.workingCopies[app.id] != nil
-            case .notInstalled: fits = hub.installed[app.id] == nil && hub.workingCopies[app.id] == nil
-            case .updates: fits = hub.state(app).isUpdate
-            }
-            return fits && (words.isEmpty || [app.name, app.slogan.localized, app.summary.localized].contains { $0.lowercased().contains(words) })
-        }
-    }
-
-    /// Nuviko itself is part of the family too: a card of its own, first, that is never hidden.
-    private var showsNuviko: Bool {
-        let words = search.trimmingCharacters(in: .whitespaces).lowercased()
-        let fits: Bool
-        switch filter {
-        case .all, .installed: fits = true
-        case .notInstalled: fits = false
-        case .updates: fits = updates.available != nil
-        }
-        return fits && (words.isEmpty || ["Nuviko", NuvikoCard.slogan, NuvikoCard.summary].contains { $0.lowercased().contains(words) })
-    }
-
-    var body: some View {
-        if let id = navigation.detail, let app = hub.apps.first(where: { $0.id == id }) {
-            AppDetailPage(app: app, hub: hub)
-        } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    OfflineNotice(.downloads, dutch: Translations.language == "nl")
-                    HStack(spacing: 8) {
-                        SearchField(text: $search, prompt: L("Search apps")).frame(maxWidth: 260)
-                        ForEach(Filter.allCases, id: \.self) { option in
-                            Chip(title: option.title + count(option), icon: option.icon, isOn: filter == option) { filter = option }
-                        }
-                        Spacer()
-                        Button { settings.change { $0.compactCards.toggle() } } label: {
-                            Image(systemName: settings.values.compactCards ? "rectangle.grid.1x2" : "rectangle.grid.2x2")
-                        }
-                        .help(settings.values.compactCards ? L("Large cards") : L("Compact cards"))
-                        Button { arranging = true } label: { Label(L("Arrange"), systemImage: "arrow.up.arrow.down") }
-                            .help(L("Put the apps in your own order, or hide apps"))
-                    }
-                    if shown.isEmpty && !showsNuviko {
-                        Panel {
-                            Text(L("No apps found")).font(.system(size: 14, weight: .semibold))
-                            Note(search.isEmpty ? L("Nothing here at the moment.") : L("Try other words, or look in all apps."))
-                        }
-                    }
-                    if search.isEmpty, filter == .notInstalled || filter == .all && hub.isWelcoming { InstallAllRow(hub: hub) }
-                    let compact = settings.values.compactCards
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 290 : 340), spacing: compact ? 10 : 16)], spacing: compact ? 10 : 16) {
-                        if showsNuviko { NuvikoCard(compact: compact) }
-                        ForEach(shown) { app in AppCard(app: app, hub: hub, compact: compact) }
-                    }
-                    .tourSpot(.list)
-                    let hidden = hub.apps.count - hub.arranged.count
-                    if hidden > 0 {
-                        Button(hidden == 1 ? L("1 app is hidden. Show…") : L("%d apps are hidden. Show…", hidden)) { arranging = true }
-                            .buttonStyle(.link).font(.system(size: 12)).frame(maxWidth: .infinity, alignment: .center)
-                    }
-                    Note(L("All apps are free and open source. Apps installed with Nuviko open without the warning of macOS."))
-                        .frame(maxWidth: .infinity, alignment: .center).padding(.top, 4)
-                }
-                .padding(.horizontal, 24).padding(.vertical, 6).frame(maxWidth: 1100).frame(maxWidth: .infinity)
-            }
-            .sheet(isPresented: $arranging) { ArrangeSheet(hub: hub, settings: settings) }
-        }
-    }
-
-    private func count(_ option: Filter) -> String {
-        guard option == .updates else { return "" }
-        let n = hub.updates.count + (updates.available == nil ? 0 : 1)
-        return n > 0 ? " (\(n))" : ""
-    }
-}
-
-/// All apps in one go, for who wants to try everything. It goes away as soon as it is clicked.
-private struct InstallAllRow: View {
-    @ObservedObject var hub: Hub
-    @ObservedObject private var online = NuvikoOnline.shared
-
-    var body: some View {
-        let missing = hub.missing, bytes = missing.reduce(0) { $0 + $1.release.size }
-        if missing.count > 1 {
-            HStack(spacing: 10) {
-                Text(L("Want to try them all? Nothing opens by itself, so you can begin with one.")).font(.system(size: 12)).foregroundColor(.quiet)
-                Spacer(minLength: 4)
-                if bytes > 0 { Text(Diagnostics.bytes(Int64(bytes))).font(.system(size: 12)).foregroundColor(.quiet) }
-                Button(L("Install all (%d)", missing.count)) { Task { await hub.installAll() } }.disabled(!online.isOnline)
-            }
-        }
-    }
-}
+// The parts about one app, for Home and the page of an app.
 
 struct SearchField: View {
     @Binding var text: String
@@ -143,261 +16,6 @@ struct SearchField: View {
         }
         .padding(.horizontal, 9).frame(height: 28)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
-    }
-}
-
-// MARK: - The state of all apps
-
-/// Whether there are updates, with the buttons for them. On the home page and the updates page.
-struct UpdateSummary: View {
-    @ObservedObject var hub: Hub
-    /// On the updates page the app itself is right below, with its own button.
-    var hasRowsBelow = false
-    @ObservedObject private var online = NuvikoOnline.shared
-    @ObservedObject private var nuviko = Updates.shared
-    @Environment(\.style) private var style
-
-    var body: some View {
-        let updates = hub.updates
-        HStack(spacing: 14) {
-            let isRenewing = nuviko.state == .installing
-            let none = updates.isEmpty && nuviko.available == nil && !isRenewing
-            // With no apps yet a green check would say "all done" while nothing has started: point to the library instead.
-            let unknown = none && hub.lastCheckFailed
-            let empty = none && hub.installed.isEmpty && !unknown
-            Image(systemName: !online.isOnline ? "wifi.slash" : unknown ? "exclamationmark.triangle.fill" : empty ? "square.grid.2x2.fill" : none ? "checkmark.seal.fill" : "arrow.down.circle.fill")
-                .font(.system(size: 30)).foregroundColor(!online.isOnline || unknown ? .notice : empty ? style.accentColor : none ? .green : style.accentColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(headline(updates)).familyHeading(17)
-                TimelineView(.periodic(from: .now, by: 30)) { _ in
-                    Text(online.isOnline ? detail : L("Installing and updating work again once you are online. Your apps work as usual."))
-                        .font(.system(size: 12)).foregroundColor(.quiet)
-                }
-            }
-            Spacer()
-            if isRenewing { UpdateBar(part: nuviko.part) } else if hub.isChecking { ProgressView().controlSize(.small) }
-            if empty && online.isOnline && !hub.isChecking {
-                // Nothing to check yet: the first step is choosing an app.
-                Button(L("Open the App Library")) { Navigation.shared.tab = .library }.buttonStyle(.familyMain)
-            } else {
-                Button(L("Check now")) { Task { await hub.check() } }.disabled(hub.isChecking || isRenewing || !online.isOnline)
-            }
-            let allowed = hub.allowedUpdates
-            if hasRowsBelow && allowed.count < 2 {
-                EmptyView()
-            } else if !allowed.isEmpty {
-                Button(allowed.count == 1 ? L("Update") : L("Update all (%d)", allowed.count)) { Task { await hub.updateAll() } }
-                    .buttonStyle(.familyMain).disabled(!hub.activity.isEmpty || !online.isOnline)
-            } else if updates.isEmpty, let release = nuviko.available {
-                Button(Updater.canInstall ? L("Update") : L("Go to download")) { nuviko.install(release) }
-                    .buttonStyle(.familyMain).disabled(!hub.activity.isEmpty || !online.isOnline)
-            }
-        }
-        .controlSize(.large)
-        .padding(16)
-        .background(style.shape().fill(Color(nsColor: style.box)))
-        .overlay(style.shape().strokeBorder(Color(nsColor: style.border), lineWidth: 1))
-    }
-
-    private func headline(_ updates: [CatalogApp]) -> String {
-        if hub.lastCheck == nil && hub.isChecking { return L("Looking for new versions…") }
-        if !online.isOnline { return L("You are offline") }
-        if nuviko.state == .installing { return L("Nuviko is being updated") }
-        if updates.isEmpty, let release = nuviko.available { return L("Nuviko %@ is ready", release.version) }
-        // Without an answer there may be updates we do not know of.
-        if updates.isEmpty, hub.lastCheckFailed { return L("GitHub could not be reached") }
-        switch updates.count {
-        case 0: return hub.installed.isEmpty ? L("Choose an app to begin") : L("All your apps are up to date")
-        case 1: return L("A new version of %@", updates[0].name)
-        default: return L("%d updates are ready", updates.count)
-        }
-    }
-
-    private var detail: String {
-        if nuviko.state == .installing { return L("Nuviko starts again by itself.") }
-        let count = hub.installed.count
-        let have = count == 0 ? L("No apps of the family on this Mac yet") : count == 1 ? L("1 app on this Mac") : L("%d apps on this Mac", count)
-        guard let last = hub.lastCheck else { return have }
-        return have + " · " + L("checked %@", last.ago)
-    }
-}
-
-// MARK: - One app
-
-/// One app, with what you can do with it now. A click opens its page.
-/// The card of Nuviko itself. It is always installed (you are using it), so it only offers its own update.
-/// A click goes to the updates page, where Nuviko's own row tells more.
-struct NuvikoCard: View {
-    var compact = false
-    @ObservedObject private var updates = Updates.shared
-    @ObservedObject private var online = NuvikoOnline.shared
-    @Environment(\.style) private var style
-    @Local private var isHovered = false
-
-    static var slogan: String { L("All your apps in one place.") }
-    static var summary: String { L("Installs, updates and looks after every app of the family. You are using it right now.") }
-
-    var body: some View {
-        let update = updates.available
-        Group {
-            if compact {
-                HStack(spacing: 10) {
-                    icon(40)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Nuviko").familyHeading(15).lineLimit(1)
-                        Text(Self.slogan).font(.system(size: 11)).foregroundColor(.quiet).lineLimit(1)
-                    }
-                    Spacer(minLength: 4)
-                    action.controlSize(.small).fixedSize()
-                }
-                .padding(10)
-            } else {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .top, spacing: 14) {
-                        icon(72)
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 7) {
-                                Text("Nuviko").familyHeading(19)
-                                if update != nil { Tag(text: L("Update"), colour: style.accentColor) } else { Tag(text: L("This app"), colour: .green) }
-                            }
-                            Text(Self.slogan).font(.system(size: 13, weight: .medium))
-                            Text(Self.summary).font(.system(size: 12)).foregroundColor(.quiet).fixedSize(horizontal: false, vertical: true).lineLimit(3)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    Spacer(minLength: 0)
-                    HStack(spacing: 8) {
-                        Text(line).font(.system(size: 12)).foregroundColor(.quiet).lineLimit(1)
-                        Spacer(minLength: 4)
-                        action
-                    }
-                    .controlSize(.regular).frame(minHeight: 28)
-                }
-                .padding(16)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(CardFill(id: "nuviko", isHovered: isHovered))
-        .overlay(style.shape().strokeBorder(update != nil ? style.accentColor.opacity(0.7) : Color(nsColor: style.border), lineWidth: update != nil ? 2 : 1))
-        .contentShape(style.shape())
-        .onTapGesture { Navigation.shared.tab = .updates }
-        .onHover { isHovered = $0 }
-        .help(L("Show the versions of Nuviko"))
-    }
-
-    private func icon(_ size: CGFloat) -> some View {
-        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: size, height: size)
-    }
-
-    private var line: String {
-        if let release = updates.available { return L("Version %@ → %@", AppInfo.version, release.version) }
-        if updates.state == .installing { return L("Installing…") }
-        return L("Version %@", AppInfo.version)
-    }
-
-    @ViewBuilder private var action: some View {
-        if updates.state == .installing {
-            ProgressView().controlSize(.small)
-        } else if let release = updates.available {
-            Button(Updater.canInstall ? L("Update") : L("Go to download")) { updates.install(release) }
-                .buttonStyle(.familyMain).disabled(!online.isOnline)
-        }
-    }
-}
-
-struct AppCard: View {
-    let app: CatalogApp
-    @ObservedObject var hub: Hub
-    var compact = false
-    @Environment(\.style) private var style
-    @Local private var isHovered = false
-
-    var body: some View {
-        let state = hub.state(app)
-        Group {
-            if compact { small(state) } else { large(state) }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(CardFill(app: app, isHovered: isHovered))
-        .overlay(style.shape().strokeBorder(state.isUpdate ? style.accentColor.opacity(0.7) : Color(nsColor: style.border), lineWidth: state.isUpdate ? 2 : 1))
-        .contentShape(style.shape())
-        .onTapGesture { Navigation.shared.show(app) }
-        .onHover { isHovered = $0 }
-        .help(L("Show more about %@", app.name))
-    }
-
-    /// One row: icon, name, state and the button.
-    private func small(_ state: AppState) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                AppIconView(app: app, installed: hub.installed[app.id], size: 40)
-                VStack(alignment: .leading, spacing: 1) {
-                    // The button already tells the state; a badge would not fit.
-                    CardName(app: app, size: 15)
-                    Text(app.slogan.localized).font(.system(size: 11)).foregroundColor(.quiet).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                AppActions(app: app, hub: hub, compact: true, narrow: true).controlSize(.small).fixedSize()
-            }
-            if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure) }
-            ElsewhereLine(app: app, hub: hub)
-        }
-        .padding(10)
-    }
-
-    private func large(_ state: AppState) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 14) {
-                AppIconView(app: app, installed: hub.installed[app.id], size: 72)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 7) {
-                        CardName(app: app, size: 19)
-                        StateBadge(state: state)
-                    }
-                    Text(app.slogan.localized).font(.system(size: 13, weight: .medium))
-                    Text(app.summary.localized).font(.system(size: 12)).foregroundColor(.quiet).fixedSize(horizontal: false, vertical: true).lineLimit(3)
-                }
-                Spacer(minLength: 0)
-            }
-            // The buttons of a row of cards stand at the same height.
-            Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                Text(stateLine(state)).font(.system(size: 12)).foregroundColor(.quiet).lineLimit(1)
-                Spacer(minLength: 4)
-                // The buttons keep their words; the line next to them gets shorter instead.
-                AppActions(app: app, hub: hub, compact: true).fixedSize()
-            }
-            .controlSize(.regular).frame(minHeight: 28)
-            if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure) }
-            ElsewhereLine(app: app, hub: hub)
-        }
-        .padding(16)
-    }
-
-    private func stateLine(_ state: AppState) -> String {
-        // Next to the bar there is only room for the version.
-        if hub.activity[app.id] != nil {
-            switch state {
-            case .notInstalled(let release): return L("Version %@", release.version)
-            case .update(let old, let release): return L("Version %@ → %@", old, release.version)
-            default: return AppState.line(state)
-            }
-        }
-        switch state {
-        case .notInstalled(let release): return AppState.line(state) + (release.size > 0 ? " · " + Diagnostics.bytes(Int64(release.size)) : "")
-        default: return AppState.line(state)
-        }
-    }
-}
-
-/// The name on a card. The whole card can be clicked; this is the button for VoiceOver and the keyboard.
-private struct CardName: View {
-    let app: CatalogApp
-    let size: CGFloat
-
-    var body: some View {
-        Button { Navigation.shared.show(app) } label: { Text(app.name).familyHeading(size).lineLimit(1) }
-            .buttonStyle(.plain).accessibilityHint(L("Show more about %@", app.name))
     }
 }
 
@@ -467,10 +85,8 @@ struct FailureLine: View {
 struct AppActions: View {
     let app: CatalogApp
     @ObservedObject var hub: Hub
-    /// On a card: the less common things go in a menu.
-    var compact = false
-    /// On a small card: a shorter bar, so the words of the app stay whole.
-    var narrow = false
+    /// In the list on Home: one button, always as wide, and the rest in the menu.
+    var inRow = false
     @Local private var asksRemove = false
     @Local private var showsNotes = false
     @ObservedObject private var online = NuvikoOnline.shared
@@ -490,23 +106,27 @@ struct AppActions: View {
 
     @ViewBuilder private func buttons(_ state: AppState) -> some View {
         switch state {
+        // Colour is for what needs you; an app you do not have can wait.
+        case .notInstalled where inRow:
+            Button(L("Install")) { Task { await hub.install(app) } }.disabled(!online.isOnline)
+        case .update where inRow:
+            more
+            let button = Button { Task { await hub.install(app) } } label: { wide(L("Update")) }.disabled(!online.isOnline)
+            // With several updates "Update all" at the top has the colour: one button that stands out, not one per row.
+            if hub.allowedUpdates.count > 1 { button } else { button.buttonStyle(.familyMain) }
+        case .upToDate where inRow, .installed where inRow:
+            more
+            Button { hub.open(app) } label: { wide(L("Open")) }
         case .notInstalled(let release):
-            if !compact { notesButton(release) }
+            notesButton(release)
             Button(L("Install")) { Task { await hub.install(app) } }.buttonStyle(.familyMain).disabled(!online.isOnline)
         case .update(_, let release):
-            // On a card three buttons do not fit: what is new is on the app's page and on the updates page.
-            if !compact { notesButton(release) }
+            notesButton(release)
             Button(L("Open")) { hub.open(app) }
             Button(L("Update")) { Task { await hub.install(app) } }.buttonStyle(.familyMain).disabled(!online.isOnline)
         case .upToDate, .installed:
-            // On cards the colour is kept for what needs you: an update or something to install.
-            if compact {
-                more
-                Button(L("Open")) { hub.open(app) }
-            } else {
-                Button(L("Remove…")) { asksRemove = true }
-                Button(L("Open")) { hub.open(app) }.buttonStyle(.familyMain)
-            }
+            Button(L("Remove…")) { asksRemove = true }
+            Button(L("Open")) { hub.open(app) }.buttonStyle(.familyMain)
         // A build of the maker: only open it or show it, nothing that changes it.
         case .workingCopy:
             Button(L("Show in Finder")) { hub.showInFinder(app) }
@@ -520,9 +140,15 @@ struct AppActions: View {
         }
     }
 
-    /// The less common things, in a menu so the card stays calm.
+    private func wide(_ title: String) -> some View { Text(title).frame(minWidth: 62) }
+
+    /// The less common things, in a menu so the page stays calm.
     private var more: some View {
         Menu {
+            if inRow {
+                if hub.state(app).isUpdate { Button(L("Open")) { hub.open(app) } }
+                Button(L("Show more about %@", app.name)) { Navigation.shared.show(app) }
+            }
             Button(L("Show in Finder")) { hub.showInFinder(app) }
             Button(L("On GitHub")) { NSWorkspace.shared.open(app.page) }
             Button(L("Report a problem")) { NSWorkspace.shared.open(app.newIssuePage) }
@@ -540,9 +166,9 @@ struct AppActions: View {
     @ViewBuilder private func progress(_ activity: Activity) -> some View {
         switch activity {
         case .downloading(let part):
-            UpdateBar(part: part, width: narrow ? 70 : 120)
+            UpdateBar(part: part, width: inRow ? 70 : 120)
             // The percentage already tells enough on a small card.
-            if !narrow || !AppSettings.shared.values.uiLook.progress.showsPercent { Text(L("Downloading…")).font(.system(size: 12)).foregroundColor(.quiet) }
+            if !inRow || !AppSettings.shared.values.uiLook.progress.showsPercent { Text(L("Downloading…")).font(.system(size: 12)).foregroundColor(.quiet) }
         case .installing: UpdateBar(part: nil, width: 80); Text(L("Installing…")).font(.system(size: 12)).foregroundColor(.quiet)
         case .quitting: UpdateBar(part: nil, width: 80); Text(L("Closing %@…", app.name)).font(.system(size: 12)).foregroundColor(.quiet)
         case .removing: UpdateBar(part: nil, width: 80); Text(L("Removing…")).font(.system(size: 12)).foregroundColor(.quiet)
@@ -565,6 +191,14 @@ struct ReleaseNotes: View {
             if let page = release.page { Button(L("Read on GitHub")) { NSWorkspace.shared.open(page) }.buttonStyle(.link) }
         }
         .padding(16).frame(width: 380)
+    }
+
+    /// The first piece of news, for one line in a list.
+    static func firstLine(_ notes: String) -> String? {
+        guard !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let first = String(text(notes, short: true).characters).split(separator: "\n").first.map(String.init) ?? ""
+        let plain = first.trimmingCharacters(in: CharacterSet(charactersIn: "• ").union(.whitespaces))
+        return plain.isEmpty || plain == L("No notes for this version.") ? nil : plain
     }
 
     /// Only bold, links and so on are drawn; the marks for headings, lists and quotes become plain text. `short` is for a few
@@ -597,7 +231,7 @@ struct ArrangeSheet: View {
         let hidden = Set(settings.values.hiddenApps)
         VStack(alignment: .leading, spacing: 12) {
             Text(L("Arrange the apps")).font(.headline)
-            Note(L("Drag to change the order. Hidden apps are not in the library and on Home; installed ones still get their updates."))
+            Note(L("Drag to change the order. Hidden apps are not on Home; installed ones still get their updates."))
             List {
                 ForEach(hub.ordered) { app in
                     HStack(spacing: 10) {

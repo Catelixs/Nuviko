@@ -13,7 +13,6 @@ final class Tour: ObservableObject {
         var tab: Tab {
             switch self {
             case .look: return .look
-            case .list: return .library
             default: return .home
             }
         }
@@ -31,7 +30,7 @@ final class Tour: ObservableObject {
             case .list: return "app.badge.checkmark.fill"
             case .summary: return "arrow.down.circle.fill"
             case .look: return "paintpalette.fill"
-            case .ready: return "sparkles"
+            case .ready: return "checkmark.circle.fill"
             }
         }
         var title: String {
@@ -75,8 +74,7 @@ final class Tour: ObservableObject {
 
     func finish() {
         step = nil
-        // Without apps the first thing to do is choosing one.
-        Navigation.shared.tab = Hub.shared.isWelcoming ? .library : .home
+        Navigation.shared.tab = .home
         AppSettings.shared.change { $0.knowsBasics = true }
     }
 

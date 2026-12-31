@@ -71,6 +71,7 @@ PLIST
 
 # Pictures of the apps that are not installed yet.
 ditto Resources/Icons "$APP/Contents/Resources/Icons"
+ditto Resources/Previews "$APP/Contents/Resources/Previews"
 
 # Who may unlock Developer Mode: only the public half of the key (Scripts/dev-key.swift).
 if [ -f Resources/DevKey.pub ]; then

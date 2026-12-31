@@ -18,18 +18,16 @@ struct MainView: View {
         HStack(spacing: 0) {
             Sidebar(hub: hub, navigation: navigation).frame(width: 210)
             VStack(spacing: 0) {
-                // Before the first app the home page has a welcome instead.
+                // Home has a title of its own, that says how things stand.
                 HStack {
-                    Text(isWelcome || isDetail ? "" : navigation.tab.title).familyHeading(25)
+                    Text(isHome ? "" : navigation.tab.title).familyHeading(25)
                     Spacer()
                     if navigation.tab == .settings || navigation.tab == .look { FindButton() }
                 }
-                    .padding(.horizontal, 24).frame(height: isWelcome || isDetail ? 24 : 56).padding(.top, 8)
+                    .padding(.horizontal, 24).frame(height: isHome ? 24 : 56).padding(.top, 8)
                 Group {
                     switch navigation.tab {
                     case .home: HomePage(hub: hub)
-                    case .library: LibraryPage(hub: hub)
-                    case .updates: UpdatesPage(hub: hub, settings: settings)
                     case .look: LookPage(settings: settings)
                     case .settings: SettingsPage(settings: settings, hub: hub)
                     case .developer: DeveloperPage(hub: hub)
@@ -70,12 +68,10 @@ struct MainView: View {
         return reduceTransparency
     }
 
-    /// The page of an app has its own name and a way back; the title above it would say the same again.
-    private var isDetail: Bool { navigation.tab == .library && navigation.detail != nil }
-    private var isWelcome: Bool { navigation.tab == .home && hub.isWelcoming }
+    private var isHome: Bool { navigation.tab == .home }
 
-    /// The updates page has a row for Nuviko itself, and so has the card on the home page when no other app has an update.
-    private var showsOwnUpdate: Bool { navigation.tab != .updates && !(navigation.tab == .home && hub.updates.isEmpty) }
+    /// Home has a row for it.
+    private var showsOwnUpdate: Bool { !isHome }
 
     private var footer: some View {
         HStack(spacing: 10) {
@@ -90,7 +86,7 @@ struct MainView: View {
             } else if AppInfo.isRunningFromDownload {
                 Text(L("Tip: drag Nuviko to Applications, so it can keep your apps up to date.")).font(.system(size: 12)).foregroundColor(.notice)
             } else if let release = updates.available, showsOwnUpdate {
-                Button(L("A new Nuviko is ready: version %@", release.version)) { navigation.tab = .updates }.buttonStyle(.link).font(.system(size: 12))
+                Button(L("A new Nuviko is ready: version %@", release.version)) { navigation.show(.home) }.buttonStyle(.link).font(.system(size: 12))
             } else {
                 HStack(spacing: 6) {
                     Text(L("Free and open source. No account, no tracking.")).foregroundColor(.quiet)
@@ -134,7 +130,7 @@ private struct Sidebar: View {
 
     private func item(_ tab: Tab) -> some View {
         let isOn = navigation.tab == tab
-        let count = tab == .updates ? hub.updates.count + (updates.available == nil ? 0 : 1) : 0
+        let count = tab == .home ? hub.updates.count + (updates.available == nil ? 0 : 1) : 0
         return Button { navigation.show(tab) } label: {
             HStack(spacing: 9) {
                 Image(systemName: tab.symbol).font(.system(size: 13, weight: .semibold)).foregroundColor(isOn ? style.accentColor : .quiet).frame(width: 18)
@@ -180,7 +176,7 @@ struct SettingsPage: View {
                         LoginItem.set(on)
                         opensAtLogin = LoginItem.isOn
                     }))
-                    MenuRow(L("Opens with"), Binding(get: { settings.values.startPage }, set: { new in settings.change { $0.startPage = new } }),
+                    MenuRow(L("Opens with"), Binding(get: { Tab(rawValue: settings.values.startPage)?.rawValue ?? Tab.home.rawValue }, set: { new in settings.change { $0.startPage = new } }),
                             Tab.visible.filter { $0 != .settings }.map { ($0.rawValue, $0.title) })
                     MenuRow(L("Menu bar"), Binding(get: { !settings.values.showsMenuIcon ? "off" : settings.values.menuShowsCount ? "count" : "icon" }, set: { new in
                         settings.change { $0.showsMenuIcon = new != "off"; if new != "off" { $0.menuShowsCount = new == "count" } }
@@ -189,9 +185,11 @@ struct SettingsPage: View {
                 }
                 SettingsGroup(L("Downloads and updates")) {
                     Row(L("New apps go to")) { Text((Installer.destination.path as NSString).abbreviatingWithTildeInPath).foregroundColor(.quiet) }
-                    Row(L("Updates")) { Button(L("Open the updates page")) { Navigation.shared.tab = .updates } }
+                    UpdateSwitches(settings: settings)
                     Note(L("Every download is checked against GitHub before it is installed, and removed right after. Nothing is left behind."))
                 }
+                PutBack(hub: hub, settings: settings)
+                UpdateHistory(hub: hub)
                 SettingsGroup(L("Privacy")) {
                     Note(L("Nuviko collects nothing: no account, no statistics, no tracking. It only asks GitHub for the list of apps and their newest versions. Like every website, GitHub sees your IP address."))
                     Row(L("What Nuviko keeps")) { Button(L("Show in Finder")) { showData() } }

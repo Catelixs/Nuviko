@@ -254,6 +254,19 @@ enum AppIcons {
         return nil
     }
 
+    /// What an app looks like, for people who do not have it yet (Resources/Previews).
+    static func preview(_ app: CatalogApp) -> NSImage? {
+        let key = "preview/" + app.id
+        if let image = lock.withLock({ cache[key] }) { return image }
+        var file = Bundle.main.url(forResource: app.name, withExtension: "jpg", subdirectory: "Previews")
+        #if DEBUG
+        file = file ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/Previews/\(app.name).jpg")
+        #endif
+        guard let file, let image = NSImage(contentsOf: file) else { return nil }
+        lock.withLock { cache[key] = image }
+        return image
+    }
+
     static func clearDownloaded() {
         lock.withLock { cache = [:] }
         try? FileManager.default.removeItem(at: AppInfo.support.appendingPathComponent("Icons"))

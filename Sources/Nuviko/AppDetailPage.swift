@@ -18,7 +18,7 @@ struct AppDetailPage: View {
         let state = hub.state(app)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Button { Navigation.shared.detail = nil } label: { Label(L("App Library"), systemImage: "chevron.left") }.buttonStyle(.link)
+                Button { Navigation.shared.detail = nil } label: { Label(L("Home"), systemImage: "chevron.left") }.buttonStyle(.link)
                 HStack(alignment: .top, spacing: 18) {
                     AppIconView(app: app, installed: hub.installed[app.id], size: 112)
                     VStack(alignment: .leading, spacing: 6) {

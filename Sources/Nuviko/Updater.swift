@@ -203,57 +203,6 @@ struct UpdateSettings: View {
     }
 }
 
-/// Nuviko itself on the updates page, like the other apps.
-struct NuvikoUpdateRow: View {
-    @ObservedObject private var updates = Updates.shared
-    @ObservedObject private var hub = Hub.shared
-    @ObservedObject private var online = NuvikoOnline.shared
-    @Environment(\.style) private var style
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 40, height: 40)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Nuviko").familyHeading(15)
-                Text(line).font(.system(size: 12)).foregroundColor(.quiet)
-            }
-            Spacer()
-            if updates.state == .installing {
-                // The same bar as the other apps: how far the download is, then busy while it is put in place.
-                UpdateBar(part: updates.part)
-                Text(updates.part != nil ? L("Downloading… %d%%", Int((updates.part ?? 0) * 100)) : L("Installing…"))
-                    .font(.system(size: 12)).foregroundColor(.quiet).monospacedDigit()
-            } else if updates.state == .checking { ProgressView().controlSize(.small) }
-            // "Check now" above this list also asks for Nuviko itself, so this row only gets its own button when that one
-            // is not there (no apps yet: the summary then offers the App Library instead).
-            if let release = updates.available {
-                OwnNotesButton(release: release)
-                Button(Updater.canInstall ? L("Update") : L("Go to download")) { updates.install(release) }
-                    .buttonStyle(.familyMain).disabled(!online.isOnline)
-            } else if hub.installed.isEmpty {
-                Button(L("Check now")) { updates.check() }
-                    .disabled(updates.state == .checking || updates.state == .installing || !online.isOnline)
-            }
-        }
-        .controlSize(.regular)
-        .padding(14)
-        .background(style.shape().fill(Color(nsColor: style.box)))
-        .overlay(style.shape().strokeBorder(Color(nsColor: style.border), lineWidth: 1))
-    }
-
-    private var line: String {
-        let now = L("Version %@", AppInfo.version)
-        switch updates.state {
-        case .unknown: return now
-        case .checking: return now + " · " + L("Checking…")
-        case .latest: return now + " · " + L("You have the latest version")
-        case .failed: return now + " · " + L("Could not check. Are you online?")
-        case .available(let release): return L("Version %@ → %@", AppInfo.version, release.version)
-        case .installing: return L("Installing…") + " " + L("Nuviko starts again by itself.")
-        }
-    }
-}
-
 /// "What's new" for Nuviko itself: a version that is ready, or the one that is running now.
 struct OwnNotesButton: View {
     var release: GitHub.Release?

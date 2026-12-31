@@ -121,7 +121,7 @@ extension Hub {
         elsewhere[app.id] = nil
         let genuine = await Task.detached(priority: .userInitiated) { Self.isGenuine(copy.url, bundleID: app.bundleID) }.value
         guard genuine else {
-            message = L("This copy of %@ is not the real app or is damaged, so Nuviko leaves it alone. Install %@ from the library instead.", app.name, app.name)
+            message = L("This copy of %@ is not the real app or is damaged, so Nuviko leaves it alone. Install %@ on Home instead.", app.name, app.name)
             Log.warning(.install, "Copy in \(copy.folder) is not genuine; not moved", app: app.id)
             return
         }
