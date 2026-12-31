@@ -51,6 +51,8 @@ Bij elke update blijft de versie die je had bewaard. Met één klik staat hij te
 <details>
 <summary><b>Wat het nog meer kan</b></summary>
 
+- **Alles uitproberen:** met één klik installeer je elke app die je nog niet hebt. Er opent niets vanzelf.
+- **Vind alles met ⌘F:** instellingen, pagina's en apps, in het Nederlands en Engels.
 - **Gecontroleerd vóór het installeren:** elke download wordt vergeleken met de SHA-256 van GitHub, en ook de handtekening en de app zelf worden nagekeken.
 - **Vergeten downloads:** een app in Downloads laten staan? Nuviko zet hem in Programma's, of legt de extra kopie in de prullenmand.
 - **Menubalk:** het aantal updates en elke app met één klik.

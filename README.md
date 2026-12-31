@@ -51,6 +51,8 @@ Every update keeps the version you had. One click puts it back, and your setting
 <details>
 <summary><b>Everything else it can do</b></summary>
 
+- **Try them all:** one click installs every app you don't have yet. Nothing opens by itself.
+- **Find anything with ⌘F:** settings, pages and apps, in English and Dutch.
 - **Checked before it is installed:** every download is compared with GitHub's SHA-256, and the signature and the app itself are checked too.
 - **Forgotten downloads:** an app you left in Downloads? Nuviko moves it to Applications, or puts the extra copy in the Trash.
 - **Menu bar:** the number of updates and every app one click away.
