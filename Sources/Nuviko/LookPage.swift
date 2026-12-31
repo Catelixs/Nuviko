@@ -52,6 +52,7 @@ struct LookPage: View {
                 ForEach(UIAppearance.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .explained(L("Light, dark, or the same as your Mac"))
         }
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
             ForEach(UITheme.allCases, id: \.self) { theme in
@@ -73,8 +74,8 @@ struct LookPage: View {
                 Text(L("A new look with one click")).font(.system(size: 12))
             }
             Spacer()
-            if settings.beforeSurprise != nil { pill(L("Back")) { settings.undoSurprise() } }
-            pill(L("Try")) { settings.surprise() }
+            if settings.beforeSurprise != nil { pill(L("Back")) { settings.undoSurprise() }.explained(L("Back to the look you had before the surprise")) }
+            pill(L("Try")) { settings.surprise() }.explained(L("Picks a theme and colours for you. You can go back."))
         }
         .foregroundColor(.white).padding(.horizontal, 16).frame(height: 60)
         .background(style.shape().fill(LinearGradient(colors: ["#7A4DFF", "#D0336B", "#C2521D"].map { Color(hex: $0) }, startPoint: .leading, endPoint: .trailing)))
@@ -83,24 +84,24 @@ struct LookPage: View {
             Text(L("Progress bar")).font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading).spot(L("Progress bar"))
             Note(L("How far an install or update is. The example shows how it looks."))
             ProgressPreview(look: bar).padding(.vertical, 2)
-            Row(L("Shape")) { segments(L("Shape"), bind(\.progress.shape), ProgressLook.Shape.allCases.map { ($0, $0.title) }) }
-            if bar.shape == .shapes { Row(L("Kind")) { segments(L("Kind"), bind(\.progress.pieces), ProgressLook.Pieces.allCases.map { ($0, $0.title) }) } }
-            if bar.shape.canWave { SwitchRow(L("Wavy"), bind(\.progress.wavy)) }
-            Row(L("Colour")) { segments(L("Colour"), bind(\.progress.fill), ProgressLook.Fill.allCases.map { ($0, $0.title) }) }
+            Row(L("Shape"), help: L("The shape of the progress bar")) { segments(L("Shape"), bind(\.progress.shape), ProgressLook.Shape.allCases.map { ($0, $0.title) }) }
+            if bar.shape == .shapes { Row(L("Kind"), help: L("Which little shapes the bar is made of")) { segments(L("Kind"), bind(\.progress.pieces), ProgressLook.Pieces.allCases.map { ($0, $0.title) }) } }
+            if bar.shape.canWave { SwitchRow(L("Wavy"), bind(\.progress.wavy), help: L("Lets the bar move like a small wave")) }
+            Row(L("Colour"), help: L("The colour of the part that is done")) { segments(L("Colour"), bind(\.progress.fill), ProgressLook.Fill.allCases.map { ($0, $0.title) }) }
             if bar.fill == .own { HStack(spacing: 4) { colours(bind(\.progress.colour)) } }
             if bar.fill == .gradient {
                 HStack(spacing: 4) { Text(L("From")).font(.system(size: 12)).foregroundColor(.quiet).frame(width: 36, alignment: .leading); colours(bind(\.progress.colour)) }
                 HStack(spacing: 4) { Text(L("To")).font(.system(size: 12)).foregroundColor(.quiet).frame(width: 36, alignment: .leading); colours(bind(\.progress.colour2)) }
             }
-            if !bar.shape.canWave || !bar.wavy { MenuRow(L("Movement"), bind(\.progress.motion), (bar.shape.canWave ? [ProgressLook.Motion.none, .pulse] : ProgressLook.Motion.allCases).map { ($0, $0.title) }) }
-            SwitchRow(L("Show percentage"), bind(\.progress.showsPercent))
+            if !bar.shape.canWave || !bar.wavy { MenuRow(L("Movement"), bind(\.progress.motion), (bar.shape.canWave ? [ProgressLook.Motion.none, .pulse] : ProgressLook.Motion.allCases).map { ($0, $0.title) }, help: L("How the bar moves while it is busy")) }
+            SwitchRow(L("Show percentage"), bind(\.progress.showsPercent), help: L("Puts the number next to the bar, such as 45%"))
         }
         everywhere
         if !family.isEmpty {
             Panel {
                 ForEach(family, id: \.name) { other in
                     Row(L("Same look as %@", other.name)) {
-                        Button(L("Take over")) { settings.change { $0.uiTheme = other.theme; $0.uiLook = other.look; $0.uiAppearance = other.appearance } }
+                        Button(L("Take over")) { settings.change { $0.uiTheme = other.theme; $0.uiLook = other.look; $0.uiAppearance = other.appearance } }.explained(L("Gives Nuviko the theme and colours you chose in %@", other.name))
                     }
                 }
             }
@@ -124,6 +125,7 @@ struct LookPage: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { sent = false }
                     }
                     .buttonStyle(.familyMain)
+                    .explained(L("Gives your other apps this theme too"))
                 }
                 Note(L("The theme %@ goes to every app; closed apps get it as soon as they open. Your own colours in each app stay.", settings.values.uiTheme.title))
             }
@@ -140,9 +142,9 @@ struct LookPage: View {
 
     @ViewBuilder private var own: some View {
         let look = settings.values.uiLook
-        Heading(title: L("Make it your own")) { Button(L("Reset")) { settings.change { $0.uiLook = UILook() } }.controlSize(.small) }
+        Heading(title: L("Make it your own")) { Button(L("Reset")) { settings.change { $0.uiLook = UILook() } }.controlSize(.small).explained(L("Take away your own changes and keep the theme")) }
         Panel {
-            Text(L("Colour of buttons")).frame(maxWidth: .infinity, alignment: .leading).spot(L("Colour of buttons"))
+            Text(L("Colour of buttons")).explained(L("The one colour that stands out: the main button, links and what is chosen")).frame(maxWidth: .infinity, alignment: .leading).spot(L("Colour of buttons"))
             HStack(spacing: 4) {
                 let themed = Color(nsColor: Style(settings.values.uiTheme, dark: style.dark).accent)
                 Swatch(colours: [themed, themed], isSelected: look.accent == UILook.theme, title: L("Colour of the theme")) { bind(\.accent).wrappedValue = UILook.theme }
@@ -151,20 +153,20 @@ struct LookPage: View {
                 Spacer(minLength: 0)
                 colours(bind(\.accent))
             }
-            Row(L("Background")) {
+            Row(L("Background"), help: L("What is behind everything: the theme, one colour, or your own wallpaper")) {
                 Picker(L("Background"), selection: bind(\.background)) { ForEach(UILook.Background.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented).fixedSize()
             }
             if look.background == .colour { HStack(spacing: 4) { colours(bind(\.colour)) } }
         }
         Panel {
-            Amount(title: L("Round corners"), value: bind(\.corners), range: UILook.cornerRange,
+            Amount(title: L("Round corners"), help: L("How round the corners of the boxes and pictures are"), value: bind(\.corners), range: UILook.cornerRange,
                    hint: L("0 is square. The standard is 14."))
-            Amount(title: L("Solid panels"), value: bind(\.panels), range: 0...1, percent: true,
+            Amount(title: L("Solid panels"), help: L("How much of the background you see through the boxes"), value: bind(\.panels), range: 0...1, percent: true,
                    hint: L("Lower lets the background shine through. 50 % is as the theme meant it."))
         }
         Panel {
-            MenuRow(L("Font"), bind(\.letters), UILook.Letters.allCases.map { ($0, $0.title) })
-            MenuRow(L("Moving effect"), bind(\.effect), UILook.Effect.allCases.map { ($0, $0.title) })
+            MenuRow(L("Font"), bind(\.letters), UILook.Letters.allCases.map { ($0, $0.title) }, help: L("The letters in the whole window"))
+            MenuRow(L("Moving effect"), bind(\.effect), UILook.Effect.allCases.map { ($0, $0.title) }, help: L("Something that moves softly behind the window. It stands still when Reduce motion is on."))
             Note(L("Snow, stars, rain or mist that moves over the background."))
         }
         styles
@@ -205,7 +207,7 @@ struct LookPage: View {
             HStack(spacing: 6) {
                 Button(L("Open…")) { open() }.controlSize(.small).help(L("Open a style file that someone shared"))
                 Button(L("Save this style…")) { name = ""; naming = true }.controlSize(.small)
-                    .disabled(saved.count >= SavedStyle.most)
+                    .disabled(saved.count >= SavedStyle.most).explained(L("Keep the look you have now under a name"))
             }
         }
         Panel(spacing: 8) {
@@ -221,7 +223,7 @@ struct LookPage: View {
                     if isCurrent {
                         Text(L("In use")).font(.system(size: 11)).foregroundColor(.quiet)
                     } else {
-                        Button(L("Use")) { settings.change { $0.uiTheme = item.uiTheme; $0.uiAppearance = item.uiAppearance; $0.uiLook = item.uiLook } }.controlSize(.small)
+                        Button(L("Use")) { settings.change { $0.uiTheme = item.uiTheme; $0.uiAppearance = item.uiAppearance; $0.uiLook = item.uiLook } }.controlSize(.small).explained(L("Put this style on now"))
                     }
                     Menu {
                         Button(L("Share as a file…")) { share(item) }

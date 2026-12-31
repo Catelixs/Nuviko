@@ -155,6 +155,11 @@ final class Hub: ObservableObject {
     @Published private(set) var lastUsed: [String: Date] = [:]
     @Published private(set) var history: [HistoryEntry] = Hub.loadHistory()
 
+    /// How much room each app takes on this Mac.
+    @Published private(set) var sizes: [String: Int64] = [:]
+    /// Where and which version was measured, so the same app is not measured at every look around.
+    private var measured: [String: String] = [:]
+
     private var subscriptions = Set<AnyCancellable>()
     /// How long an answer of GitHub stays fresh when someone asks again by hand.
     static let coolDown: TimeInterval = 30
@@ -247,6 +252,21 @@ final class Hub: ObservableObject {
         lookElsewhere()
         for (id, url) in found {
             if let used = Self.lastOpened(url), used > (lastUsed[id] ?? .distantPast) { lastUsed[id] = used }
+        }
+        measure()
+    }
+
+    private func measure() {
+        for id in measured.keys where installed[id] == nil { (measured[id], sizes[id]) = (nil, nil) }
+        for (id, url) in installed {
+            let copy = url.path + " " + (versions[id] ?? "")
+            guard measured[id] != copy else { continue }
+            measured[id] = copy
+            Task { @MainActor in
+                let size = await Task.detached(priority: .utility) { Diagnostics.folderSize(url) }.value
+                // Updated or removed in the meantime: that copy is measured on its own.
+                if measured[id] == copy { sizes[id] = size }
+            }
         }
     }
 

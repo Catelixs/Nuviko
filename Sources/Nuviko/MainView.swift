@@ -157,7 +157,6 @@ struct SettingsPage: View {
     @ObservedObject var hub: Hub
     @Local private var opensAtLogin = LoginItem.isOn
     @Local private var storage: Int64?
-    @Local private var appSizes: [String: Int64] = [:]
     @Local private var kept: Int64?
     @Local private var asksRemoveKept = false
     @ObservedObject private var access = DevAccess.shared
@@ -171,20 +170,23 @@ struct SettingsPage: View {
         FindablePage {
             VStack(spacing: 18) {
                 SettingsGroup(L("General")) {
-                    MenuRow(L("Language"), Binding(get: { settings.values.language }, set: { new in settings.change { $0.language = new } }), [("system", L("Like my Mac")), ("en", "English"), ("nl", "Nederlands")])
+                    MenuRow(L("Language"), Binding(get: { settings.values.language }, set: { new in settings.change { $0.language = new } }), [("system", L("Like my Mac")), ("en", "English"), ("nl", "Nederlands")],
+                            help: L("The language of Nuviko. The other apps have their own."))
                     SwitchRow(L("Open at login"), Binding(get: { opensAtLogin }, set: { on in
                         LoginItem.set(on)
                         opensAtLogin = LoginItem.isOn
-                    }))
+                    }), help: L("Starts Nuviko when you log in to your Mac, so it can tell you about new versions"))
                     MenuRow(L("Opens with"), Binding(get: { Tab(rawValue: settings.values.startPage)?.rawValue ?? Tab.home.rawValue }, set: { new in settings.change { $0.startPage = new } }),
-                            Tab.visible.filter { $0 != .settings }.map { ($0.rawValue, $0.title) })
+                            Tab.visible.filter { $0 != .settings }.map { ($0.rawValue, $0.title) },
+                            help: L("The page you see first when you open Nuviko"))
                     MenuRow(L("Menu bar"), Binding(get: { !settings.values.showsMenuIcon ? "off" : settings.values.menuShowsCount ? "count" : "icon" }, set: { new in
                         settings.change { $0.showsMenuIcon = new != "off"; if new != "off" { $0.menuShowsCount = new == "count" } }
-                    }), [("count", L("Icon with the number of updates")), ("icon", L("Only the icon")), ("off", L("No icon"))])
+                    }), [("count", L("Icon with the number of updates")), ("icon", L("Only the icon")), ("off", L("No icon"))],
+                       help: L("The small icon at the top of your screen, to open Nuviko and your apps quickly"))
                     Note(L("Without the icon Nuviko quits when you close the window. Light or dark and the rest of the look are under App style."))
                 }
                 SettingsGroup(L("Downloads and updates")) {
-                    Row(L("New apps go to")) { Text((Installer.destination.path as NSString).abbreviatingWithTildeInPath).foregroundColor(.quiet) }
+                    Row(L("New apps go to"), help: L("The folder where Nuviko puts the apps you install")) { Text((Installer.destination.path as NSString).abbreviatingWithTildeInPath).foregroundColor(.quiet) }
                     UpdateSwitches(settings: settings)
                     Note(L("Every download is checked against GitHub before it is installed, and removed right after. Nothing is left behind."))
                 }
@@ -192,35 +194,35 @@ struct SettingsPage: View {
                 UpdateHistory(hub: hub)
                 SettingsGroup(L("Privacy")) {
                     Note(L("Nuviko collects nothing: no account, no statistics, no tracking. It only asks GitHub for the list of apps and their newest versions. Like every website, GitHub sees your IP address."))
-                    Row(L("What Nuviko keeps")) { Button(L("Show in Finder")) { showData() } }
+                    Row(L("What Nuviko keeps")) { Button(L("Show in Finder")) { showData() }.explained(L("Open the folder with everything Nuviko keeps")) }
                     Note(L("Your settings, the update history and a cache of the answers from GitHub, only on this Mac."))
                 }
                 SettingsGroup(L("Storage")) {
                     Row(L("Nuviko itself")) {
                         HStack(spacing: 8) {
                             Text(storage.map(Diagnostics.bytes) ?? "…").foregroundColor(.quiet)
-                            Button(L("Clear the cache")) { clearCache() }
+                            Button(L("Clear the cache")) { clearCache() }.explained(L("Remove what Nuviko can fetch again. Your settings and the history stay."))
                         }
                     }
                     ForEach(hub.installedApps) { app in
-                        Row(app.name) { Text(appSizes[app.id].map(Diagnostics.bytes) ?? "…").foregroundColor(.quiet) }
+                        Row(app.name) { Text(hub.sizes[app.id].map(Diagnostics.bytes) ?? "…").foregroundColor(.quiet) }
                     }
                     Row(L("Previous versions")) {
                         HStack(spacing: 8) {
                             Text(kept.map(Diagnostics.bytes) ?? "…").foregroundColor(.quiet)
-                            Button(L("Remove")) { asksRemoveKept = true }.disabled((kept ?? 0) == 0)
+                            Button(L("Remove")) { asksRemoveKept = true }.disabled((kept ?? 0) == 0).explained(L("Free up room. Going back to an earlier version then needs a download."))
                         }
                     }
                     Note(L("One earlier version of each app, so you can go back after an update. Without them going back needs a download."))
                 }
                 if access.isUnlocked || showsAccess { developer }
                 SettingsGroup(L("About")) {
-                    Row(L("How it works")) { Button(L("Show me around")) { Tour.shared.start() } }
+                    Row(L("How it works")) { Button(L("Show me around")) { Tour.shared.start() }.explained(L("The short tour from the first start, once more")) }
                     UpdateSettings()
                     Row(L("Needs")) { Text(L("macOS 13 or newer, Apple Silicon or Intel")).foregroundColor(.quiet) }
                     Row(L("Licence")) { Text("GPL-3.0").foregroundColor(.quiet) }
                     Row(L("Source code")) { Button(L("On GitHub")) { NSWorkspace.shared.open(URL(string: "https://github.com/\(AppInfo.repository)")!) } }
-                    Row(L("Questions or problems")) { Button(L("Report a problem")) { NSWorkspace.shared.open(URL(string: "https://github.com/\(AppInfo.repository)/issues/new/choose")!) } }
+                    Row(L("Questions or problems")) { Button(L("Report a problem")) { NSWorkspace.shared.open(URL(string: "https://github.com/\(AppInfo.repository)/issues/new/choose")!) }.explained(L("Opens a form on GitHub in your browser. Nothing is sent by itself.")) }
                     Row(L("Like the apps?")) { CoffeeButton(dutch: Translations.language == "nl") }
                     Note(L("Everything stays free. This opens Ko-fi in your browser; Nuviko does not keep track of it."))
                     if !access.isUnlocked && !showsAccess {
@@ -248,11 +250,11 @@ struct SettingsPage: View {
         SettingsGroup(L("Developer")) {
             AccessRows(access: access)
             if access.isUnlocked {
-                SwitchRow(L("Developer Mode"), bind(\.developerMode))
+                SwitchRow(L("Developer Mode"), bind(\.developerMode), help: L("Shows the pages for the makers of the apps"))
                 Note(L("Adds the dashboard, the app inspector, the logs and the releases. Off, Nuviko looks like it does for everyone. Nothing is less safe with it on."))
-                SwitchRow(L("Debug lines in the log"), bind(\.logsDebug))
+                SwitchRow(L("Debug lines in the log"), bind(\.logsDebug), help: L("Writes more in the log, to find a problem"))
                 TokenRow()
-                Row(L("Diagnostic report")) { Button(L("Export…")) { Task { await Diagnostics.export() } } }
+                Row(L("Diagnostic report")) { Button(L("Export…")) { Task { await Diagnostics.export() } }.explained(L("Save a file about your apps that you can read before you share it")) }
             }
             RecoveryRows(access: access)
         }
@@ -272,9 +274,7 @@ struct SettingsPage: View {
     }
 
     private func measure() async {
-        let apps = hub.installedApps.compactMap { app in hub.installed[app.id].map { (app.id, $0) } }
         storage = await Task.detached { Diagnostics.folderSize(AppInfo.support) - Diagnostics.folderSize(Installer.previousVersions) }.value
         kept = await Task.detached { Diagnostics.folderSize(Installer.previousVersions) }.value
-        for (id, url) in apps { appSizes[id] = await Task.detached { Diagnostics.folderSize(url) }.value }
     }
 }

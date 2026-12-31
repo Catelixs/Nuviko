@@ -658,6 +658,18 @@ struct NuvikoTests {
         for app in Catalog.builtIn { #expect(AppIcons.preview(app).map { $0.size.width > $0.size.height * 2 } == true, "\(app.name)") }
     }
 
+    @Test func everyAppSaysHowMuchRoomItTakes() throws {
+        for app in Catalog.builtIn { #expect(app.expectedSize != nil, "\(app.name)") }
+        // The list on GitHub can correct it, but nothing impossible gets on the screen.
+        func size(_ megabytes: String) throws -> Int64? {
+            let json = #"{"apps":[{"id":"velieko","name":"Velieko","bundleID":"io.github.catelixs.velieko","repository":"catelixs/Velieko","megabytes":"# + megabytes + "}]}"
+            return Catalog.merge(try #require(Catalog.decode(Data(json.utf8)))).first { $0.id == "velieko" }?.expectedSize
+        }
+        let standard = Catalog.builtIn.first { $0.id == "velieko" }?.expectedSize
+        #expect(try size("42") == 42_000_000)
+        for wrong in ["-1", "0", "9223372036854775807", "\"big\"", "null"] { #expect(try size(wrong) == standard, "\(wrong)") }
+    }
+
 
     @Test func peopleOnlySeeTheirOwnPages() {
         // The tests are not the dev build.

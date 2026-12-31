@@ -68,52 +68,55 @@ struct SettingTitle: View {
 /// Text on the left, a control on the right.
 struct Row<Control: View>: View {
     let title: String
+    /// What it does, while the mouse is on it.
+    let help: String?
     let reset: (() -> Void)?
     @ViewBuilder let control: Control
 
-    init(_ title: String, reset: (() -> Void)? = nil, @ViewBuilder control: () -> Control) {
-        (self.title, self.reset) = (title, reset)
+    init(_ title: String, help: String? = nil, reset: (() -> Void)? = nil, @ViewBuilder control: () -> Control) {
+        (self.title, self.help, self.reset) = (title, help, reset)
         self.control = control()
     }
 
     var body: some View {
-        HStack(spacing: 6) { SettingTitle(title: title, reset: reset); Spacer(minLength: 8); control.labelsHidden() }.frame(minHeight: 22).spot(title)
+        HStack(spacing: 6) { SettingTitle(title: title, reset: reset); Spacer(minLength: 8); control.labelsHidden() }.frame(minHeight: 22).contentShape(Rectangle()).explained(help).spot(title)
     }
 }
 
+/// A switch, a choice and a slider always say what they do: `help` cannot be left out.
 struct SwitchRow: View {
-    let title: String
+    let title: String, help: String
     let reset: (() -> Void)?
     @Binding var isOn: Bool
 
-    init(_ title: String, _ isOn: Binding<Bool>, reset: (() -> Void)? = nil) {
-        (self.title, self.reset) = (title, reset)
+    init(_ title: String, _ isOn: Binding<Bool>, help: String, reset: (() -> Void)? = nil) {
+        (self.title, self.help, self.reset) = (title, help, reset)
         _isOn = isOn
     }
 
     var body: some View {
-        Row(title, reset: reset) { Toggle(title, isOn: $isOn).toggleStyle(.switch).controlSize(.small) }
+        Row(title, help: help, reset: reset) { Toggle(title, isOn: $isOn).toggleStyle(.switch).controlSize(.small) }
     }
 }
 
 struct MenuRow<Value: Hashable>: View {
-    let title: String
+    let title: String, help: String
     @Binding var selection: Value
     let options: [(Value, String)]
 
-    init(_ title: String, _ selection: Binding<Value>, _ options: [(Value, String)]) {
-        (self.title, self.options) = (title, options)
+    init(_ title: String, _ selection: Binding<Value>, _ options: [(Value, String)], help: String) {
+        (self.title, self.options, self.help) = (title, options, help)
         _selection = selection
     }
 
     var body: some View {
-        Row(title) { Picker(title, selection: $selection) { ForEach(options, id: \.0) { Text($0.1).tag($0.0) } }.fixedSize() }
+        Row(title, help: help) { Picker(title, selection: $selection) { ForEach(options, id: \.0) { Text($0.1).tag($0.0) } }.fixedSize() }
     }
 }
 
 /// A slider with a number that can also be typed.
 struct Amount: View {
-    let title: String
+    let title: String, help: String
     @Binding var value: Double
     let range: ClosedRange<Double>
     var percent = false
@@ -142,7 +145,7 @@ struct Amount: View {
                 .labelsHidden().controlSize(.small).accessibilityLabel(title).accessibilityHint(hint ?? "")
             if let hint { Note(hint).font(.system(size: 11)) }
         }
-        .spot(title)
+        .contentShape(Rectangle()).explained(help).spot(title)
     }
 }
 

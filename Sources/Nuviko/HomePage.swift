@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The first page, and for most people the only one: how things stand, your apps with one button each, and the apps you
-/// do not have yet with a picture.
+/// do not have yet, with the story and the picture when you unfold one.
 struct HomePage: View {
     @ObservedObject var hub: Hub
     @ObservedObject private var navigation = Navigation.shared
@@ -9,7 +9,11 @@ struct HomePage: View {
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var nuviko = Updates.shared
     @Environment(\.style) private var style
+    @Environment(\.accessibilityReduceMotion) private var isStill
     @Local private var arranging = false
+    /// The app you do not have that is unfolded. At the first start the first one is, to show how it works.
+    @Local private var opened: String?
+    @Local private var hasChosen = false
 
     var body: some View {
         if let id = navigation.detail, let app = hub.apps.first(where: { $0.id == id }) {
@@ -57,9 +61,18 @@ struct HomePage: View {
             VStack(alignment: .leading, spacing: 12) {
                 // At the first start the title above already says it.
                 if !hub.isWelcoming { Heading(L("Not on this Mac yet")) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 16)], alignment: .leading, spacing: 16) {
-                    ForEach(new) { app in AppTile(app: app, hub: hub) }
+                let open = hasChosen || !hub.isWelcoming ? opened : new.first?.id
+                VStack(spacing: 0) {
+                    ForEach(Array(new.enumerated()), id: \.element.id) { index, app in
+                        if index > 0 { Divider().opacity(0.6).padding(.horizontal, 16) }
+                        NewAppRow(app: app, hub: hub, isOpen: open == app.id) {
+                            withAnimation(isStill ? nil : .easeOut(duration: 0.18)) { (hasChosen, opened) = (true, open == app.id ? nil : app.id) }
+                        }
+                    }
                 }
+                .background(style.shape().fill(Color(nsColor: style.box)))
+                .clipShape(style.shape())
+                .overlay(style.shape().strokeBorder(Color(nsColor: style.border), lineWidth: 1))
                 InstallAllRow(hub: hub)
             }
         }
@@ -131,9 +144,11 @@ private struct HomeHeader: View {
                         .help(L("Put the apps in your own order, or hide apps")).accessibilityLabel(L("Arrange the apps"))
                 }
                 Button(L("Check now")) { Task { await hub.check() } }.disabled(hub.isChecking || status.isRenewing || !online.isOnline)
+                    .explained(L("Ask GitHub now whether there are new versions"))
                 if hub.allowedUpdates.count > 1 {
                     Button(L("Update all (%d)", hub.allowedUpdates.count)) { Task { await hub.updateAll() } }
                         .buttonStyle(.familyMain).disabled(!hub.activity.isEmpty || !online.isOnline)
+                        .explained(L("Update every app with a new version. Open apps close for a moment and come back; your settings stay."))
                 }
             }
             .padding(.top, 5)
@@ -176,12 +191,13 @@ private struct AppRow: View {
                     HStack(spacing: 6) {
                         TimelineView(.periodic(from: .now, by: 30)) { _ in Text(line(state)).font(.system(size: 13)).foregroundColor(.quiet).lineLimit(1) }
                         if case .update(_, let release) = state {
-                            Button(L("What's new")) { showsNotes = true }.buttonStyle(.link).font(.system(size: 13)).fixedSize()
+                            Button(L("What's new")) { showsNotes = true }.buttonStyle(.link).font(.system(size: 13)).fixedSize().explained(L("Read what is new in this version"))
                                 .popover(isPresented: $showsNotes, arrowEdge: .bottom) { ReleaseNotes(name: app.name, release: release) }
                         }
                     }
                 }
                 Spacer(minLength: 8)
+                if let size = hub.sizes[app.id] { SizeText(text: Diagnostics.bytes(size), help: L("How much room %@ takes on this Mac", app.name)) }
                 AppActions(app: app, hub: hub, inRow: true).fixedSize()
             }
             if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure) }
@@ -223,7 +239,7 @@ private struct NuvikoRow: View {
                 HStack(spacing: 6) {
                     if let release = updates.available {
                         Text(ReleaseNotes.firstLine(release.notes).map { release.version + ": " + $0 } ?? L("Version %@ is ready", release.version)).font(.system(size: 13)).foregroundColor(.quiet).lineLimit(1)
-                        Button(L("What's new")) { showsNotes = true }.buttonStyle(.link).font(.system(size: 13)).fixedSize()
+                        Button(L("What's new")) { showsNotes = true }.buttonStyle(.link).font(.system(size: 13)).fixedSize().explained(L("Read what is new in this version"))
                             .popover(isPresented: $showsNotes, arrowEdge: .bottom) { ReleaseNotes(name: AppInfo.name, release: release) }
                     } else {
                         Text(updates.part != nil ? L("Downloading… %d%%", Int((updates.part ?? 0) * 100)) : L("Installing…")).font(.system(size: 13)).foregroundColor(.quiet).monospacedDigit()
@@ -244,44 +260,63 @@ private struct NuvikoRow: View {
 
 // MARK: - One app you do not have
 
-/// A picture of what it does, so you know what you get before you install it.
-private struct AppTile: View {
+/// First what it is, in one line. The picture and a few words more come when you unfold it, one app at a time:
+/// five pictures at once is a lot for who has just arrived.
+private struct NewAppRow: View {
     let app: CatalogApp
     @ObservedObject var hub: Hub
+    let isOpen: Bool
+    let toggle: () -> Void
     @Environment(\.style) private var style
     @Local private var isHovered = false
 
     var body: some View {
-        let state = hub.state(app)
         VStack(alignment: .leading, spacing: 0) {
-            Color.clear.aspectRatio(1200 / 560, contentMode: .fit).overlay { AppPreview(app: app) }.clipped()
-                .overlay(Color.white.opacity(isHovered ? 0.08 : 0)).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    AppIconView(app: app, installed: nil, size: 38)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Button { Navigation.shared.show(app) } label: { Text(app.name).familyHeading(15).lineLimit(1) }
-                            .buttonStyle(.plain).accessibilityHint(L("Show more about %@", app.name))
-                        Text(line(state)).font(.system(size: 12)).foregroundColor(.quiet).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 4)
-                    AppActions(app: app, hub: hub, inRow: true).fixedSize()
+            HStack(spacing: 14) {
+                AppIconView(app: app, installed: nil, size: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    // The whole row can be clicked; this is the button for VoiceOver and the keyboard.
+                    Button(action: toggle) { Text(app.name).familyHeading(16).lineLimit(1) }
+                        .buttonStyle(.plain).accessibilityValue(isOpen ? L("Unfolded") : L("Folded"))
+                    Text(line(hub.state(app))).font(.system(size: 13)).foregroundColor(.quiet).lineLimit(1)
                 }
-                .frame(minHeight: 40)
-                if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure) }
-                ElsewhereLine(app: app, hub: hub)
+                Spacer(minLength: 8)
+                if let size = app.expectedSize {
+                    SizeText(text: L("about %@", Diagnostics.bytes(size)), help: L("How much room %@ takes on your Mac once it is installed", app.name))
+                }
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundColor(style.accentColor)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0)).frame(width: 26).accessibilityHidden(true)
+                AppActions(app: app, hub: hub, inRow: true).fixedSize()
             }
-            .padding(.horizontal, 12).padding(.vertical, 11)
+            .padding(.vertical, 12).contentShape(Rectangle())
+            .onTapGesture(perform: toggle)
+            .explained(isOpen ? L("Fold %@ up again", app.name) : L("See what %@ does", app.name))
+            if isOpen { story.padding(.leading, 62).padding(.top, 4).padding(.bottom, 18) }
+            VStack(alignment: .leading, spacing: 8) {
+                if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure).padding(.bottom, 12) }
+                if hub.elsewhere[app.id] != nil { ElsewhereLine(app: app, hub: hub).padding(.bottom, 12) }
+            }
+        }
+        .padding(.horizontal, 16)
+        .background(Color.primary.opacity(isHovered && !isOpen ? 0.035 : 0))
+        .onHover { isHovered = $0 }
+    }
+
+    private var story: some View {
+        HStack(alignment: .top, spacing: 20) {
+            AppPreview(app: app).frame(width: 360, height: 168).clipShape(style.shape(0.75)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 7) {
+                Text(app.summary.localized).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 2)
+                ForEach(app.features.localized.prefix(3), id: \.self) { feature in
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundColor(style.accentColor).accessibilityHidden(true)
+                        Text(feature).font(.system(size: 12)).foregroundColor(.quiet).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Button(L("Show more about %@", app.name)) { Navigation.shared.show(app) }.buttonStyle(.link).font(.system(size: 12)).padding(.top, 2)
+            }
             Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(nsColor: style.box))
-        .clipShape(style.shape())
-        .overlay(style.shape().strokeBorder(Color(nsColor: style.border), lineWidth: 1))
-        .contentShape(style.shape())
-        .onTapGesture { Navigation.shared.show(app) }
-        .onHover { isHovered = $0 }
-        .help(L("Show more about %@", app.name))
     }
 
     /// What it is for; only when it cannot be installed now, why not.
@@ -292,6 +327,12 @@ private struct AppTile: View {
         default: return AppState.line(state)
         }
     }
+}
+
+/// The room an app takes, at the same place in every row.
+private struct SizeText: View {
+    let text: String, help: String
+    var body: some View { Text(text).font(.system(size: 12)).monospacedDigit().foregroundColor(.quiet).fixedSize().explained(help) }
 }
 
 /// The picture that comes with Nuviko, also without internet. A newer app that has none gets its icon on its own colour.
@@ -314,13 +355,14 @@ private struct InstallAllRow: View {
     @ObservedObject private var online = NuvikoOnline.shared
 
     var body: some View {
-        let missing = hub.missing, bytes = missing.reduce(0) { $0 + $1.release.size }
+        let missing = hub.missing, sizes = missing.compactMap(\.app.expectedSize)
         if missing.count > 1 {
             HStack(spacing: 10) {
                 Text(L("Want to try them all? Nothing opens by itself, so you can begin with one.")).font(.system(size: 12)).foregroundColor(.quiet)
                 Spacer(minLength: 4)
-                if bytes > 0 { Text(Diagnostics.bytes(Int64(bytes))).font(.system(size: 12)).foregroundColor(.quiet) }
+                if sizes.count == missing.count { SizeText(text: L("together about %@", Diagnostics.bytes(sizes.reduce(0, +))), help: L("How much room these apps take on your Mac once they are installed")) }
                 Button(L("Install all (%d)", missing.count)) { Task { await hub.installAll() } }.disabled(!online.isOnline)
+                    .explained(L("Put all apps you do not have in Applications. Nothing opens by itself."))
             }
             .padding(.top, 2)
         }

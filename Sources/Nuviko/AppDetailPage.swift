@@ -9,7 +9,6 @@ struct AppDetailPage: View {
     @Local private var versions: [GitHub.Release]?
     /// GitHub gave no answer: that is something else than an app without versions.
     @Local private var historyFailed = false
-    @Local private var installedSize: Int64?
     @Local private var asksRestore = false
     /// Pictures that did not load. Kept here, because the row of pictures itself is gone when none of them loaded.
     @Local private var failedPictures: Set<URL> = []
@@ -74,7 +73,9 @@ struct AppDetailPage: View {
         if let size = release?.size, size > 0 { fact(L("Download"), Diagnostics.bytes(Int64(size))) }
         if hub.installed[app.id] != nil {
             fact(L("On this Mac"), hub.versions[app.id].map { L("Version %@", $0) } ?? "–")
-            if let installedSize { fact(L("Size on this Mac"), Diagnostics.bytes(installedSize)) }
+            if let size = hub.sizes[app.id] { fact(L("Size on this Mac"), Diagnostics.bytes(size)) }
+        } else if let size = app.expectedSize {
+            fact(L("Size on this Mac"), L("about %@", Diagnostics.bytes(size)))
         }
         fact(L("Needs"), L("macOS %@ or newer", app.minimumSystem))
         fact(L("Price"), L("Free and open source"))
@@ -126,7 +127,7 @@ struct AppDetailPage: View {
         return SettingsGroup(L("If something goes wrong")) {
             if let kept {
                 Row(L("Previous version: %@", kept.version)) {
-                    Button(L("Put it back")) { asksRestore = true }.disabled(hub.activity[app.id] != nil)
+                    Button(L("Put it back")) { asksRestore = true }.explained(L("Go back to the version you had before the last update, without internet. Your settings stay.")).disabled(hub.activity[app.id] != nil)
                 }
                 Note(L("Nuviko keeps the version from before the last update on this Mac. Putting it back takes a moment and needs no internet; your settings stay."))
             } else {
@@ -134,7 +135,7 @@ struct AppDetailPage: View {
             }
             if let held {
                 Divider()
-                Row(L("Stays on version %@", held)) { Button(L("Update by itself again")) { hub.release(app) } }
+                Row(L("Stays on version %@", held)) { Button(L("Update by itself again")) { hub.release(app) }.explained(L("Let Nuviko put in new versions of %@ again", app.name)) }
                 Note(L("You went back to an older version, so Nuviko does not update this app by itself until you say so."))
             }
         }
@@ -147,9 +148,6 @@ struct AppDetailPage: View {
     }
 
     private func load() async {
-        if let url = hub.installed[app.id] {
-            installedSize = await Task.detached { Diagnostics.folderSize(url) }.value
-        }
         await loadHistory()
     }
 

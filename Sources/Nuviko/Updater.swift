@@ -190,7 +190,7 @@ struct UpdateSettings: View {
             .foregroundColor(.quiet)
         }
         if Updater.canInstall, let kept = Installer.previous(AppInfo.name, besides: AppInfo.version) {
-            Row(L("Previous version: %@", kept.version)) { Button(L("Put it back")) { updates.restorePrevious() }.disabled(updates.state == .installing) }
+            Row(L("Previous version: %@", kept.version)) { Button(L("Put it back")) { updates.restorePrevious() }.explained(L("Go back to the version you had before the last update, without internet. Your settings stay.")).disabled(updates.state == .installing) }
         }
         Row(L("New versions")) {
             if let release = updates.available {

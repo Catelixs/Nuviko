@@ -177,11 +177,11 @@ struct ElsewhereLine: View {
                 Image(systemName: "doc.on.doc.fill").foregroundColor(.notice)
                 Text(text(copy)).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
-                Button(L("Show")) { hub.showElsewhere(app) }.buttonStyle(.link).controlSize(.small)
+                Button(L("Show")) { hub.showElsewhere(app) }.explained(L("Show this copy in Finder")).buttonStyle(.link).controlSize(.small)
                 if hub.installed[app.id] == nil {
-                    Button(L("Put in Applications")) { Task { await hub.moveToApplications(app) } }.controlSize(.small)
+                    Button(L("Put in Applications")) { Task { await hub.moveToApplications(app) } }.explained(L("Check whether this is the real %@ and move it to Applications", app.name)).controlSize(.small)
                 } else {
-                    Button(L("Move to Trash")) { Task { await hub.trashElsewhere(app) } }.controlSize(.small)
+                    Button(L("Move to Trash")) { Task { await hub.trashElsewhere(app) } }.explained(L("Only the extra copy goes to the Trash; the one in Applications stays")).controlSize(.small)
                 }
             }
             .disabled(hub.activity[app.id] != nil)

@@ -7,8 +7,10 @@ struct UpdateSwitches: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
-        SwitchRow(L("Look for new versions every day"), Binding(get: { settings.values.checksForUpdates }, set: { on in settings.change { $0.checksForUpdates = on } }))
-        SwitchRow(L("Install updates by itself"), Binding(get: { settings.values.updatesAutomatically }, set: { on in settings.change { $0.updatesAutomatically = on } }))
+        SwitchRow(L("Look for new versions every day"), Binding(get: { settings.values.checksForUpdates }, set: { on in settings.change { $0.checksForUpdates = on } }),
+                  help: L("Asks GitHub once a day whether there are new versions. Off, only when you click Check now."))
+        SwitchRow(L("Install updates by itself"), Binding(get: { settings.values.updatesAutomatically }, set: { on in settings.change { $0.updatesAutomatically = on } }),
+                  help: L("Puts in new versions without asking, only of apps that are closed"))
             .disabled(!settings.values.checksForUpdates)
         Note(L("Only apps that are closed at that moment, so nothing stops while you use it. Apps that are always on, such as your wallpaper or cursor, wait for your click, and so does Nuviko itself. It works while Nuviko is running; every app keeps its settings."))
     }
@@ -25,7 +27,7 @@ struct PutBack: View {
             SettingsGroup(L("Put back")) {
                 ForEach(held) { app in
                     Row(L("%@ stays on version %@", app.name, settings.values.held[app.id] ?? "")) {
-                        Button(L("Update by itself again")) { hub.release(app) }
+                        Button(L("Update by itself again")) { hub.release(app) }.explained(L("Let Nuviko put in new versions of %@ again", app.name))
                     }
                 }
                 Note(L("You went back to an older version, so Nuviko does not update these apps by itself. Updating by hand still works."))
@@ -41,7 +43,7 @@ struct UpdateHistory: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Heading(title: L("History")) {
-                if !hub.history.isEmpty { Button(L("Clear")) { hub.clearHistory() }.controlSize(.small) }
+                if !hub.history.isEmpty { Button(L("Clear")) { hub.clearHistory() }.explained(L("Empty this list. Your apps stay as they are.")).controlSize(.small) }
             }
             Panel(spacing: 8) {
                 if hub.history.isEmpty {

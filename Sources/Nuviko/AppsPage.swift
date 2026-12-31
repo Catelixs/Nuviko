@@ -76,7 +76,7 @@ struct FailureLine: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.notice)
             Text(text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            Button(L("Try again")) { Task { await hub.tryAgain(app) } }.controlSize(.small).disabled(hub.activity[app.id] != nil)
+            Button(L("Try again")) { Task { await hub.tryAgain(app) } }.explained(L("Do the same again, for example now that you are online")).controlSize(.small).disabled(hub.activity[app.id] != nil)
         }
     }
 }
@@ -108,29 +108,29 @@ struct AppActions: View {
         switch state {
         // Colour is for what needs you; an app you do not have can wait.
         case .notInstalled where inRow:
-            Button(L("Install")) { Task { await hub.install(app) } }.disabled(!online.isOnline)
+            Button(L("Install")) { Task { await hub.install(app) } }.explained(L("Download %@ from GitHub, check it and put it in Applications", app.name)).disabled(!online.isOnline)
         case .update where inRow:
             more
-            let button = Button { Task { await hub.install(app) } } label: { wide(L("Update")) }.disabled(!online.isOnline)
+            let button = Button { Task { await hub.install(app) } } label: { wide(L("Update")) }.explained(L("Put in the new version of %@. Your settings stay, and the version you have now is kept.", app.name)).disabled(!online.isOnline)
             // With several updates "Update all" at the top has the colour: one button that stands out, not one per row.
             if hub.allowedUpdates.count > 1 { button } else { button.buttonStyle(.familyMain) }
         case .upToDate where inRow, .installed where inRow:
             more
-            Button { hub.open(app) } label: { wide(L("Open")) }
+            Button { hub.open(app) } label: { wide(L("Open")) }.explained(L("Open %@", app.name))
         case .notInstalled(let release):
             notesButton(release)
-            Button(L("Install")) { Task { await hub.install(app) } }.buttonStyle(.familyMain).disabled(!online.isOnline)
+            Button(L("Install")) { Task { await hub.install(app) } }.explained(L("Download %@ from GitHub, check it and put it in Applications", app.name)).buttonStyle(.familyMain).disabled(!online.isOnline)
         case .update(_, let release):
             notesButton(release)
-            Button(L("Open")) { hub.open(app) }
-            Button(L("Update")) { Task { await hub.install(app) } }.buttonStyle(.familyMain).disabled(!online.isOnline)
+            Button(L("Open")) { hub.open(app) }.explained(L("Open %@", app.name))
+            Button(L("Update")) { Task { await hub.install(app) } }.explained(L("Put in the new version of %@. Your settings stay, and the version you have now is kept.", app.name)).buttonStyle(.familyMain).disabled(!online.isOnline)
         case .upToDate, .installed:
-            Button(L("Remove…")) { asksRemove = true }
-            Button(L("Open")) { hub.open(app) }.buttonStyle(.familyMain)
+            Button(L("Remove…")) { asksRemove = true }.explained(L("Move %@ to the Trash. You choose whether your settings go too.", app.name))
+            Button(L("Open")) { hub.open(app) }.explained(L("Open %@", app.name)).buttonStyle(.familyMain)
         // A build of the maker: only open it or show it, nothing that changes it.
         case .workingCopy:
             Button(L("Show in Finder")) { hub.showInFinder(app) }
-            Button(L("Open")) { hub.open(app) }.buttonStyle(.familyMain)
+            Button(L("Open")) { hub.open(app) }.explained(L("Open %@", app.name)).buttonStyle(.familyMain)
         // Not out yet: there may be no page on GitHub at all, so no link that goes nowhere.
         case .comingSoon: EmptyView()
         case .notChecked:
@@ -159,7 +159,7 @@ struct AppActions: View {
     }
 
     private func notesButton(_ release: GitHub.Release) -> some View {
-        Button(L("What's new")) { showsNotes = true }
+        Button(L("What's new")) { showsNotes = true }.explained(L("Read what is new in this version"))
             .popover(isPresented: $showsNotes, arrowEdge: .bottom) { ReleaseNotes(name: app.name, release: release) }
     }
 

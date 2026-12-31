@@ -8,6 +8,7 @@ import SwiftUI
 //   .familyLook(FamilyLook(accent: …, onAccent: …))   // once, around the window
 //   Text("Your apps").familyHeading(15)
 //   Button("Update") { … }.buttonStyle(.familyMain)   // the one thing to do here; all others stay quiet
+//   Slider(…).explained("How round the corners are.")   // on every slider, switch and button that does something
 
 struct FamilyLook {
     /// The colour of the main button, and the text on it.
@@ -106,4 +107,17 @@ extension View {
     func familyHeading(_ size: CGFloat) -> some View { modifier(FamilyHeading(size: size)) }
     /// Once, around the whole window: all buttons become quiet pills.
     func familyLook(_ look: FamilyLook) -> some View { environment(\.familyLook, look).buttonStyle(.family) }
+}
+
+extension View {
+    /// Hold the mouse still on a slider, switch or button: in one short line what it does. VoiceOver reads it too.
+    @ViewBuilder func explained(_ text: String?) -> some View {
+        if let text { help(text).onAppear(perform: FamilyHint.appearSooner) } else { self }
+    }
+}
+
+private enum FamilyHint {
+    /// macOS waits long before it shows the line; half a second feels like an answer. Only in this app.
+    static func appearSooner() { _ = once }
+    private static let once: Void = UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 500])
 }
