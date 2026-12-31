@@ -1,7 +1,13 @@
 {
   "_comment": "Nuviko knows these apps already. Here you can add new apps of catelixs, change texts, or hide an app with \"isHidden\": true.",
   "apps": [
-    { "id": "velieko", "name": "Velieko", "bundleID": "io.github.catelixs.velieko", "repository": "catelixs/Velieko" },
+    { "id": "velieko", "name": "Velieko", "bundleID": "io.github.catelixs.velieko", "repository": "catelixs/Velieko",
+      "features": {
+        "en": ["Your own videos, GIFs and photos as wallpaper", "Live templates, such as Aurora and Mountain Day", "A clock on your desktop, in any font, and its own for every wallpaper",
+               "The clock can stay behind someone who moves in your video (from macOS 14)", "Desktop, lock screen and screen saver, on every screen", "Battery, Balanced or Quality: you choose"],
+        "nl": ["Je eigen video's, GIF's en foto's als achtergrond", "Live sjablonen, zoals Poollicht en Bergdag", "Een klok op je bureaublad, in elk lettertype, en voor elke wallpaper een eigen",
+               "De klok kan achter iemand blijven die beweegt in je video (vanaf macOS 14)", "Bureaublad, vergrendelscherm en schermbeveiliging, op elk scherm", "Batterij, Gebalanceerd of Kwaliteit: jij kiest"]
+      } },
     { "id": "curviko", "name": "Curviko", "bundleID": "io.github.catelixs.curviko", "repository": "catelixs/Curviko" },
     { "id": "widiko", "name": "Widiko", "bundleID": "io.github.catelixs.widiko", "repository": "catelixs/Widiko" },
     { "id": "ikooniko", "name": "Ikooniko", "bundleID": "io.github.catelixs.ikooniko", "repository": "catelixs/Ikooniko" },
