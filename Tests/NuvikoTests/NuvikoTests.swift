@@ -285,13 +285,17 @@ struct NuvikoTests {
     // MARK: Installing
 
     /// A tiny app that is signed like the apps of the family, in a disk image like theirs.
-    private func diskImage(bundleID: String, version: String, name: String = "Testiko") throws -> URL {
+    private func diskImage(bundleID: String, version: String, name: String = "Testiko", filler: Int = 0) throws -> URL {
         let stage = work.appendingPathComponent("stage-\(UUID().uuidString)", isDirectory: true)
         let app = stage.appendingPathComponent("\(name).app/Contents", isDirectory: true)
         try FileManager.default.createDirectory(at: app.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: app.appendingPathComponent("MacOS/\(name)"))
         let info: NSDictionary = ["CFBundleIdentifier": bundleID, "CFBundleShortVersionString": version, "CFBundleExecutable": name, "CFBundlePackageType": "APPL", "CFBundleName": name]
         info.write(to: app.appendingPathComponent("Info.plist"), atomically: true)
+        if filler > 0 {
+            try FileManager.default.createDirectory(at: app.appendingPathComponent("Resources"), withIntermediateDirectories: true)
+            try Data(count: filler).write(to: app.appendingPathComponent("Resources/filler"))
+        }
         try Installer.run("/usr/bin/codesign", ["--force", "--sign", "-", stage.appendingPathComponent("\(name).app").path])
         try FileManager.default.createSymbolicLink(at: stage.appendingPathComponent("Applications"), withDestinationURL: URL(fileURLWithPath: "/Applications"))
         let image = work.appendingPathComponent("\(UUID().uuidString).dmg")
@@ -435,6 +439,26 @@ struct NuvikoTests {
         #expect(try files.contentsOfDirectory(atPath: Installer.previousVersions.path) == ["Keepiko 2.0.zip"])
         _ = try Installer.restorePrevious(name: "Keepiko", bundleID: id, at: app)
         #expect(Installer.version(of: app) == "2.0")
+    }
+
+    /// /stresstest: on a full disk Nuviko said "The disk image does not contain the right app".
+    @Test func aFullDiskIsCalledAFullDisk() throws {
+        let small = work.appendingPathComponent("small.dmg"), disk = work.appendingPathComponent("small", isDirectory: true)
+        try Installer.run("/usr/bin/hdiutil", ["create", "-size", "4m", "-fs", "HFS+", "-volname", "Small", "-quiet", small.path])
+        try Installer.run("/usr/bin/hdiutil", ["attach", small.path, "-nobrowse", "-quiet", "-mountpoint", disk.path])
+        defer { try? Installer.run("/usr/bin/hdiutil", ["detach", disk.path, "-force", "-quiet"]) }
+        let id = "io.github.catelixs.testiko", app = disk.appendingPathComponent("Testiko.app")
+        func put(_ image: URL) throws {
+            let place = work.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            _ = try Installer.place(image: image, name: "Testiko", bundleID: id, version: nil, replacing: app, work: place)
+        }
+        try put(diskImage(bundleID: id, version: "1.0"))
+        #expect {
+            try put(diskImage(bundleID: id, version: "2.0", filler: 6_000_000))
+        } throws: { if case Installer.Problem.full = $0 { true } else { false } }
+        #expect(Installer.version(of: app) == "1.0")
+        #expect(Installer.isIntact(app))
     }
 
     /// /stresstest: a forced quit in the middle of installing left the download and its attached disk image behind.

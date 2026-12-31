@@ -499,6 +499,7 @@ enum Translations {
         "Surprise me": "Verras me",
         "System": "Systeem",
         "Take over": "Neem over",
+        "There is not enough room on your disk. Make some space and try again.": "Er is niet genoeg ruimte op je schijf. Maak wat ruimte vrij en probeer het opnieuw.",
         "The disk image does not contain the right app.": "De schijfkopie bevat niet de juiste app.",
         "The download did not work. Are you online?": "Het downloaden lukte niet. Ben je online?",
         "This copy of %@ is not the real app or is damaged, so Nuviko leaves it alone. You can put it in the Trash yourself.": "Deze kopie van %@ is niet de echte app of is beschadigd, dus Nuviko laat hem staan. Je kunt hem zelf in de prullenmand zetten.",

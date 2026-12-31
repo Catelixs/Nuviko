@@ -7,7 +7,7 @@ import CryptoKit
 /// Files that Nuviko downloads get no quarantine mark, so macOS does not show its warning for apps installed here.
 enum Installer {
     enum Problem: LocalizedError {
-        case download, digest, contents, place, stillOpen(String), unverifiable, noPrevious, notKept, keptDamaged
+        case download, digest, contents, place, full, stillOpen(String), unverifiable, noPrevious, notKept, keptDamaged
 
         var errorDescription: String? {
             switch self {
@@ -15,6 +15,7 @@ enum Installer {
             case .digest: return L("The download was damaged. Try again.")
             case .contents: return L("The disk image does not contain the right app.")
             case .place: return L("Nuviko may not put apps there. Try it with the download from GitHub.")
+            case .full: return L("There is not enough room on your disk. Make some space and try again.")
             case .stillOpen(let name): return L("%@ is still open. Quit it and try again.", name)
             case .unverifiable: return L("This version cannot be checked, so Nuviko does not install it. You can download it from GitHub yourself.")
             case .noPrevious: return L("There is no earlier version kept on this Mac.")
@@ -58,6 +59,22 @@ enum Installer {
         }
     }
 
+    /// How much fits on the disk of this folder, with what macOS clears by itself when it is needed. Unknown: no limit.
+    static func freeSpace(at folder: URL) -> Int64 {
+        let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey])
+        guard let now = values?.volumeAvailableCapacity else { return .max }
+        return max(Int64(now), values?.volumeAvailableCapacityForImportantUsage ?? 0)
+    }
+
+    /// All files in an app together.
+    static func contentSize(of app: URL) -> Int64 {
+        let all = FileManager.default.enumerator(at: app, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey])
+        return (all?.compactMap { $0 as? URL } ?? []).reduce(0) { sum, file in
+            let values = try? file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+            return sum + (values?.isRegularFile == true ? Int64(values?.fileSize ?? 0) : 0)
+        }
+    }
+
     /// Another disk begins at this folder.
     static func isMounted(_ folder: URL) -> Bool {
         var here = stat(), above = stat()
@@ -75,6 +92,7 @@ enum Installer {
         // Without the fingerprint of GitHub there is nothing to check the download against.
         guard !release.digest.isEmpty else { throw Problem.unverifiable }
         let image = work.appendingPathComponent("\(name).dmg")
+        guard freeSpace(at: work) > Int64(release.size) else { throw Problem.full }
         try await download(release.download, to: image, limit: maxBytes(release.size), progress: progress)
         let hash = SHA256.hash(data: try Data(contentsOf: image, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
         guard hash == release.digest.lowercased() else { throw Problem.digest }
@@ -99,8 +117,14 @@ enum Installer {
         let near = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target.deletingLastPathComponent(), create: true)
         defer { try? files.removeItem(at: near) }
         let new = near.appendingPathComponent("\(name).app")
-        try run("/usr/bin/ditto", [source.path, new.path])
-        guard (try? run("/usr/bin/codesign", ["--verify", "--deep", "--strict", new.path])) != nil, identifier(of: new) == bundleID else { throw Problem.contents }
+        // Looked at before copying, so the disk is never filled to the last byte.
+        let size = contentSize(of: source)
+        guard freeSpace(at: near) > size else { throw Problem.full }
+        do { try run("/usr/bin/ditto", [source.path, new.path]) } catch { throw contentSize(of: new) < size ? Problem.full : error }
+        guard (try? run("/usr/bin/codesign", ["--verify", "--deep", "--strict", new.path])) != nil, identifier(of: new) == bundleID else {
+            // Something else filled the disk meanwhile, such as another app that is being installed: ditto does not always say so.
+            throw contentSize(of: new) < size ? Problem.full : Problem.contents
+        }
         if let version, let found = self.version(of: new), found != version { Log.warning(.install, "\(name) says it is \(found), the release \(version)") }
 
         // The version that is there now stays on this Mac, so it can come back with one click.
@@ -267,7 +291,8 @@ enum Installer {
                 let status = (response as? HTTPURLResponse)?.statusCode
                 guard let location, status == 200 else {
                     Log.warning(.install, "Download failed: \(url.lastPathComponent)", detail: error.map(Log.describe) ?? "HTTP \(status.map(String.init) ?? "?")")
-                    return done.resume(throwing: Problem.download)
+                    let noRoom = [NSURLErrorCannotCreateFile, NSURLErrorCannotWriteToFile].contains((error as? URLError)?.errorCode)
+                    return done.resume(throwing: noRoom ? Problem.full : Problem.download)
                 }
                 do { try FileManager.default.moveItem(at: location, to: file); done.resume() } catch { done.resume(throwing: Problem.download) }
             }
