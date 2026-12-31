@@ -151,11 +151,11 @@ struct TourView: View {
             HStack(alignment: .top) {
                 Image(systemName: step.icon).font(.system(size: 24, weight: .medium)).foregroundColor(style.accentColor).frame(height: 30)
                 Spacer()
-                if step != .ready { Button(L("Skip")) { tour.finish() }.buttonStyle(.plain).foregroundColor(.secondary).padding(.vertical, 6).padding(.leading, 12).contentShape(Rectangle()) }
+                if step != .ready { Button(L("Skip")) { tour.finish() }.buttonStyle(.plain).foregroundColor(.quiet).padding(.vertical, 6).padding(.leading, 12).contentShape(Rectangle()) }
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text(step.title).font(.system(size: 19, weight: .bold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                Text(step.text).font(.system(size: 13)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(step.title).familyHeading(20).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                Text(step.text).font(.system(size: 13)).foregroundColor(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             if step == .ready, !AppInfo.isRunningFromDownload { LoginSwitch() }
             buttons(step)
@@ -175,7 +175,7 @@ struct TourView: View {
             .accessibilityHidden(true)
             Spacer()
             if step != .welcome { Button(L("Back")) { tour.back() } }
-            Button(step == .welcome ? L("Show me around") : step == .ready ? L("Begin") : L("Next")) { tour.next() }.buttonStyle(.borderedProminent)
+            Button(step == .welcome ? L("Show me around") : step == .ready ? L("Begin") : L("Next")) { tour.next() }.buttonStyle(.familyMain)
         }
         .controlSize(.large)
     }
@@ -193,7 +193,7 @@ private struct LoginSwitch: View {
         })) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(L("Open at login")).font(.system(size: 13, weight: .semibold))
-                Text(L("Then you hear about new versions of your apps.")).font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(L("Then you hear about new versions of your apps.")).font(.system(size: 12)).foregroundColor(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

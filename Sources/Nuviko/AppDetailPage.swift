@@ -22,9 +22,9 @@ struct AppDetailPage: View {
                 HStack(alignment: .top, spacing: 18) {
                     AppIconView(app: app, installed: hub.installed[app.id], size: 112)
                     VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) { Text(app.name).font(.system(size: 28, weight: .bold)); StateBadge(state: state) }
+                        HStack(spacing: 8) { Text(app.name).familyHeading(30); StateBadge(state: state) }
                         Text(app.slogan.localized).font(.system(size: 15, weight: .medium))
-                        Text(AppState.line(state)).font(.system(size: 12)).foregroundColor(.secondary)
+                        Text(AppState.line(state)).font(.system(size: 12)).foregroundColor(.quiet)
                         AppActions(app: app, hub: hub).controlSize(.large).padding(.top, 6)
                         if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure).padding(.top, 4) }
                         ElsewhereLine(app: app, hub: hub).padding(.top, 4)
@@ -88,7 +88,7 @@ struct AppDetailPage: View {
 
     private func fact(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(label).font(.system(size: 12)).foregroundColor(.secondary)
+            Text(label).font(.system(size: 12)).foregroundColor(.quiet)
             Spacer()
             Text(value).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.trailing)
         }
@@ -192,12 +192,12 @@ private struct VersionRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Button { isOpen.toggle() } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).rotationEffect(.degrees(isOpen ? 90 : 0)).foregroundColor(.secondary)
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).rotationEffect(.degrees(isOpen ? 90 : 0)).foregroundColor(.quiet)
                     Text(L("Version %@", release.version)).font(.system(size: 13, weight: .semibold))
                     if release.isPrerelease { Tag(text: "Beta", colour: .orange) }
                     Spacer()
                     if hub.versions[app.id] == release.version { Tag(text: L("On this Mac"), colour: .green) }
-                    if let date = release.date { Text(date.day).font(.system(size: 12)).foregroundColor(.secondary) }
+                    if let date = release.date { Text(date.day).font(.system(size: 12)).foregroundColor(.quiet) }
                 }
                 .contentShape(Rectangle())
             }
@@ -214,7 +214,7 @@ private struct VersionRow: View {
                     .controlSize(.small).padding(.leading, 18).disabled(hub.activity[app.id] != nil)
             }
             if isOpen {
-                Text(ReleaseNotes.text(release.notes)).font(.system(size: 12)).foregroundColor(.secondary).textSelection(.enabled)
+                Text(ReleaseNotes.text(release.notes)).font(.system(size: 12)).foregroundColor(.quiet).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 18)
             }
         }

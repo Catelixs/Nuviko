@@ -58,7 +58,7 @@ struct BarDrawing {
         case .bar, .shapes: blocks(context, rect, part, t)
         }
         if look.showsPercent, let part {
-            context.draw(Text(UpdateBar.percent(part)).font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundColor(.secondary),
+            context.draw(Text(UpdateBar.percent(part)).font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundColor(.quiet),
                          at: CGPoint(x: rect.maxX + 6, y: size.height / 2), anchor: .leading)
         }
     }
@@ -205,7 +205,7 @@ struct ProgressPreview: View {
             let part: Double? = t < 4.5 ? (1 - cos(.pi * min(1, t / 4.2))) / 2 : nil
             Canvas { context, size in
                 let drawing = BarDrawing(look: look, width: 200, accent: style.accentColor), wide = drawing.size(hasPart: part != nil)
-                context.draw(Text(part == nil ? L("Installing…") : L("Downloading…")).font(.system(size: 12)).foregroundColor(.secondary),
+                context.draw(Text(part == nil ? L("Installing…") : L("Downloading…")).font(.system(size: 12)).foregroundColor(.quiet),
                              at: CGPoint(x: wide.width + 10, y: size.height / 2), anchor: .leading)
                 drawing.draw(&context, CGSize(width: wide.width, height: size.height), part: part, t: reduceMotion ? 0 : time.date.timeIntervalSinceReferenceDate)
             }

@@ -128,9 +128,9 @@ struct GrowthSection: View {
 
     private func tile(_ title: String, _ value: String, _ icon: String, note: String, good: Bool? = nil, help: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: icon).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            Label(title, systemImage: icon).font(.system(size: 12)).foregroundColor(.quiet).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             Text(projects.stats.isEmpty && projects.isLoading ? "…" : value).font(.system(size: 22, weight: .bold)).monospacedDigit().lineLimit(1)
-            Text(note).font(.system(size: 11)).foregroundColor(good == true ? .green : good == false ? .orange : .secondary)
+            Text(note).font(.system(size: 11)).foregroundColor(good == true ? .green : good == false ? .notice : .quiet)
                 .lineLimit(3).fixedSize(horizontal: false, vertical: true)
         }
         .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -17,15 +17,14 @@ struct MainView: View {
         let style = Style(settings.values, dark: colorScheme == .dark, mood: mood, solid: isSolid)
         HStack(spacing: 0) {
             Sidebar(hub: hub, navigation: navigation).frame(width: 210)
-            Rectangle().fill(Color(nsColor: style.border)).frame(width: 1)
             VStack(spacing: 0) {
                 // Before the first app the home page has a welcome instead.
                 HStack {
-                    Text(isWelcome ? "" : navigation.tab.title).font(.system(size: 20, weight: .bold))
+                    Text(isWelcome || isDetail ? "" : navigation.tab.title).familyHeading(25)
                     Spacer()
                     if navigation.tab == .settings || navigation.tab == .look { FindButton() }
                 }
-                    .padding(.horizontal, 24).frame(height: isWelcome ? 24 : 56).padding(.top, 8)
+                    .padding(.horizontal, 24).frame(height: isWelcome || isDetail ? 24 : 56).padding(.top, 8)
                 Group {
                     switch navigation.tab {
                     case .home: HomePage(hub: hub)
@@ -50,8 +49,10 @@ struct MainView: View {
         .frame(minWidth: 1060, minHeight: 680)
         .background(ThemeBackground(style: style))
         .environment(\.style, style)
+        .familyLook(style.family)
         .tint(style.accentColor)
-        .fontDesign(settings.values.uiLook.letters.design)
+        // Nothing for the standard letters: a design here would also undo the round headings.
+        .fontDesign(settings.values.uiLook.letters == .standard ? nil : settings.values.uiLook.letters.design)
         .ignoresSafeArea()
         .onAppear { WallpaperMood.current { mood = $0 } }
         // A page for developers may have gone when Developer Mode was turned off.
@@ -69,6 +70,8 @@ struct MainView: View {
         return reduceTransparency
     }
 
+    /// The page of an app has its own name and a way back; the title above it would say the same again.
+    private var isDetail: Bool { navigation.tab == .library && navigation.detail != nil }
     private var isWelcome: Bool { navigation.tab == .home && hub.isWelcoming }
 
     /// The updates page has a row for Nuviko itself, and so has the card on the home page when no other app has an update.
@@ -85,12 +88,12 @@ struct MainView: View {
                 OwnNotesButton()
                 Button(L("OK")) { updates.isJustUpdated = false }.controlSize(.small)
             } else if AppInfo.isRunningFromDownload {
-                Text(L("Tip: drag Nuviko to Applications, so it can keep your apps up to date.")).font(.system(size: 12)).foregroundColor(.orange)
+                Text(L("Tip: drag Nuviko to Applications, so it can keep your apps up to date.")).font(.system(size: 12)).foregroundColor(.notice)
             } else if let release = updates.available, showsOwnUpdate {
                 Button(L("A new Nuviko is ready: version %@", release.version)) { navigation.tab = .updates }.buttonStyle(.link).font(.system(size: 12))
             } else {
                 HStack(spacing: 6) {
-                    Text(L("Free and open source. No account, no tracking.")).foregroundColor(.secondary)
+                    Text(L("Free and open source. No account, no tracking.")).foregroundColor(.quiet)
                     CoffeeNote(dutch: Translations.language == "nl")
                 }.font(.system(size: 12))
             }
@@ -111,14 +114,14 @@ private struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 7) {
-                Text(AppInfo.name).font(.system(size: 15, weight: .bold))
+                Text(AppInfo.name).familyHeading(18)
                 Text(access.isUnlocked ? "Dev" : "Beta").font(.system(size: 10, weight: .semibold)).padding(.horizontal, 5).padding(.vertical, 2)
                     .background(RoundedRectangle(cornerRadius: 5).fill(access.isUnlocked ? Color.orange.opacity(0.45) : style.accentColor.opacity(0.28)))
             }
             .padding(.horizontal, 10).padding(.top, 48).padding(.bottom, 14)
             ForEach(Tab.forEveryone.filter { $0 != .settings }, id: \.self) { item($0) }
             if AppInfo.showsDeveloper {
-                Text(L("Developer").uppercased()).font(.system(size: 10, weight: .semibold)).foregroundColor(.secondary)
+                Text(L("Developer").uppercased()).font(.system(size: 10, weight: .semibold)).foregroundColor(.quiet)
                     .padding(.horizontal, 10).padding(.top, 18).padding(.bottom, 4)
                 ForEach(Tab.forDevelopers, id: \.self) { item($0) }
             }
@@ -126,7 +129,7 @@ private struct Sidebar: View {
             item(.settings).padding(.bottom, 12)
         }
         .padding(.horizontal, 10)
-        .background(Color(nsColor: style.box).opacity(0.6))
+        .background(style.tintsCards ? (FamilyColour.app("nuviko") ?? .clear).opacity(style.dark ? 0.10 : 0.07) : Color(nsColor: style.box).opacity(0.6))
     }
 
     private func item(_ tab: Tab) -> some View {
@@ -134,16 +137,16 @@ private struct Sidebar: View {
         let count = tab == .updates ? hub.updates.count + (updates.available == nil ? 0 : 1) : 0
         return Button { navigation.show(tab) } label: {
             HStack(spacing: 9) {
-                Image(systemName: tab.symbol).font(.system(size: 13, weight: .medium)).frame(width: 18)
-                Text(tab.title).font(.system(size: 13, weight: isOn ? .semibold : .regular))
+                Image(systemName: tab.symbol).font(.system(size: 13, weight: .semibold)).foregroundColor(isOn ? style.accentColor : .quiet).frame(width: 18)
+                Text(tab.title).font(.system(size: 13, weight: isOn ? .bold : .medium, design: style.headings))
                 Spacer()
                 if count > 0 {
-                    Text("\(count)").font(.system(size: 11, weight: .bold)).foregroundColor(.white).padding(.horizontal, 6).padding(.vertical, 1)
+                    Text("\(count)").font(.system(size: 11, weight: .bold)).foregroundColor(style.onAccent).padding(.horizontal, 6).padding(.vertical, 1)
                         .background(Capsule().fill(style.accentColor))
                 }
             }
-            .padding(.horizontal, 10).frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isOn ? style.accentColor.opacity(0.25) : .clear))
+            .padding(.horizontal, 10).frame(height: 34)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isOn ? style.chosen : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -185,7 +188,7 @@ struct SettingsPage: View {
                     Note(L("Without the icon Nuviko quits when you close the window. Light or dark and the rest of the look are under App style."))
                 }
                 SettingsGroup(L("Downloads and updates")) {
-                    Row(L("New apps go to")) { Text((Installer.destination.path as NSString).abbreviatingWithTildeInPath).foregroundColor(.secondary) }
+                    Row(L("New apps go to")) { Text((Installer.destination.path as NSString).abbreviatingWithTildeInPath).foregroundColor(.quiet) }
                     Row(L("Updates")) { Button(L("Open the updates page")) { Navigation.shared.tab = .updates } }
                     Note(L("Every download is checked against GitHub before it is installed, and removed right after. Nothing is left behind."))
                 }
@@ -197,16 +200,16 @@ struct SettingsPage: View {
                 SettingsGroup(L("Storage")) {
                     Row(L("Nuviko itself")) {
                         HStack(spacing: 8) {
-                            Text(storage.map(Diagnostics.bytes) ?? "…").foregroundColor(.secondary)
+                            Text(storage.map(Diagnostics.bytes) ?? "…").foregroundColor(.quiet)
                             Button(L("Clear the cache")) { clearCache() }
                         }
                     }
                     ForEach(hub.installedApps) { app in
-                        Row(app.name) { Text(appSizes[app.id].map(Diagnostics.bytes) ?? "…").foregroundColor(.secondary) }
+                        Row(app.name) { Text(appSizes[app.id].map(Diagnostics.bytes) ?? "…").foregroundColor(.quiet) }
                     }
                     Row(L("Previous versions")) {
                         HStack(spacing: 8) {
-                            Text(kept.map(Diagnostics.bytes) ?? "…").foregroundColor(.secondary)
+                            Text(kept.map(Diagnostics.bytes) ?? "…").foregroundColor(.quiet)
                             Button(L("Remove")) { asksRemoveKept = true }.disabled((kept ?? 0) == 0)
                         }
                     }
@@ -216,8 +219,8 @@ struct SettingsPage: View {
                 SettingsGroup(L("About")) {
                     Row(L("How it works")) { Button(L("Show me around")) { Tour.shared.start() } }
                     UpdateSettings()
-                    Row(L("Needs")) { Text(L("macOS 13 or newer, Apple Silicon or Intel")).foregroundColor(.secondary) }
-                    Row(L("Licence")) { Text("GPL-3.0").foregroundColor(.secondary) }
+                    Row(L("Needs")) { Text(L("macOS 13 or newer, Apple Silicon or Intel")).foregroundColor(.quiet) }
+                    Row(L("Licence")) { Text("GPL-3.0").foregroundColor(.quiet) }
                     Row(L("Source code")) { Button(L("On GitHub")) { NSWorkspace.shared.open(URL(string: "https://github.com/\(AppInfo.repository)")!) } }
                     Row(L("Questions or problems")) { Button(L("Report a problem")) { NSWorkspace.shared.open(URL(string: "https://github.com/\(AppInfo.repository)/issues/new/choose")!) } }
                     Row(L("Like the apps?")) { CoffeeButton(dutch: Translations.language == "nl") }

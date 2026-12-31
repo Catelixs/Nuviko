@@ -11,10 +11,10 @@ struct AccessRows: View {
 
     var body: some View {
         if DevAccess.publicKey == nil {
-            Row(L("Access")) { Text(L("No developer key in this build")).foregroundColor(.secondary) }
+            Row(L("Access")) { Text(L("No developer key in this build")).foregroundColor(.quiet) }
             Note(L("Run Scripts/dev-key.swift once on your own Mac, then build again with Scripts/build-app.sh."))
         } else if access.isOwner {
-            Row(L("Access")) { Text(L("Unlocked: this Mac has the developer key")).foregroundColor(.secondary) }
+            Row(L("Access")) { Text(L("Unlocked: this Mac has the developer key")).foregroundColor(.quiet) }
             Row(L("Give access")) {
                 HStack(spacing: 8) {
                     TextField("NVK-…", text: $request).frame(width: 210).font(.system(size: 12, design: .monospaced))
@@ -37,7 +37,7 @@ struct AccessRows: View {
         } else if access.isUnlocked {
             Row(L("Access")) {
                 HStack(spacing: 8) {
-                    Text(L("Unlocked for this Mac")).foregroundColor(.secondary)
+                    Text(L("Unlocked for this Mac")).foregroundColor(.quiet)
                     Button(L("Lock")) { access.lock() }
                 }
             }
@@ -103,7 +103,7 @@ struct RecoveryRows: View {
             Text(ask == .make
                  ? L("Choose a password. Without it nobody can open the file, you neither: write it down somewhere safe.")
                  : L("This replaces the settings, the history and the counted downloads and visitors of Nuviko on this Mac. Then Nuviko starts again."))
-                .font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 12)).foregroundColor(.quiet).fixedSize(horizontal: false, vertical: true)
             SecureField(L("Password"), text: $password)
             if ask == .make { SecureField(L("Password again"), text: $again) }
             if let problem { Text(problem).font(.system(size: 12)).foregroundColor(.red) }

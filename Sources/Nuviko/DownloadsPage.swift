@@ -39,7 +39,7 @@ struct DownloadsSection: View {
 
     private func added(_ title: String, _ count: Int?) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.system(size: 11)).foregroundColor(.secondary)
+            Text(title).font(.system(size: 11)).foregroundColor(.quiet)
             Text(count.map { "+\($0.formatted())" } ?? "–").font(.system(size: 16, weight: .semibold)).monospacedDigit()
         }
     }
@@ -58,12 +58,12 @@ private struct VersionBars: View {
         Panel(spacing: 6) {
             Button { isOpen.toggle() } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).rotationEffect(.degrees(isOpen ? 90 : 0)).foregroundColor(.secondary)
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).rotationEffect(.degrees(isOpen ? 90 : 0)).foregroundColor(.quiet)
                     AppIconView(app: app, installed: Hub.shared.installed[app.id], size: 20)
                     Text(app.name).font(.system(size: 13, weight: .semibold))
-                    Text(L("%d versions", versions.count)).font(.system(size: 12)).foregroundColor(.secondary)
+                    Text(L("%d versions", versions.count)).font(.system(size: 12)).foregroundColor(.quiet)
                     Spacer()
-                    if let added { Text(L("+%d this week", added)).font(.system(size: 12)).foregroundColor(.secondary) }
+                    if let added { Text(L("+%d this week", added)).font(.system(size: 12)).foregroundColor(.quiet) }
                     Text(versions.reduce(0) { $0 + $1.downloads }.formatted()).font(.system(size: 13, weight: .semibold)).monospacedDigit()
                 }
                 .contentShape(Rectangle())
@@ -73,7 +73,7 @@ private struct VersionBars: View {
                 ForEach(versions) { version in
                     HStack(spacing: 10) {
                         Text("v\(version.version)").font(.system(size: 12, design: .monospaced)).frame(width: 70, alignment: .leading)
-                        Text(version.date?.day ?? "").font(.system(size: 11)).foregroundColor(.secondary).frame(width: 90, alignment: .leading)
+                        Text(version.date?.day ?? "").font(.system(size: 11)).foregroundColor(.quiet).frame(width: 90, alignment: .leading)
                         GeometryReader { space in
                             RoundedRectangle(cornerRadius: 3).fill(style.accentColor.opacity(0.7))
                                 .frame(width: max(2, space.size.width * Double(version.downloads) / Double(most)))
@@ -118,7 +118,7 @@ private struct TrafficSection: View {
                         }
                         if !traffic.referrers.isEmpty {
                             Text(L("Came from: %@", traffic.referrers.map { "\($0.name) (\($0.visitors))" }.joined(separator: ", ")))
-                                .font(.system(size: 11)).foregroundColor(.secondary).lineLimit(2)
+                                .font(.system(size: 11)).foregroundColor(.quiet).lineLimit(2)
                         }
                     }
                 }
@@ -128,7 +128,7 @@ private struct TrafficSection: View {
 
     private func number(_ title: String, _ value: Int) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.system(size: 11)).foregroundColor(.secondary)
+            Text(title).font(.system(size: 11)).foregroundColor(.quiet)
             Text(value.formatted()).font(.system(size: 15, weight: .semibold)).monospacedDigit()
         }
     }
@@ -144,7 +144,7 @@ struct TokenRow: View {
         Row(L("GitHub token")) {
             HStack(spacing: 8) {
                 if has {
-                    Text(L("Saved in the keychain")).foregroundColor(.secondary)
+                    Text(L("Saved in the keychain")).foregroundColor(.quiet)
                     Button(L("Remove")) { GitHubToken.save(nil); has = false; Log.info(.app, "GitHub token removed") }
                 } else {
                     SecureField(L("Paste a token"), text: $text).frame(width: 200)

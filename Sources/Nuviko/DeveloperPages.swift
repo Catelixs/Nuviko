@@ -41,7 +41,7 @@ struct FactList: View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
             ForEach(facts) { fact in
                 GridRow {
-                    Text(fact.label).font(.system(size: 12)).foregroundColor(.secondary)
+                    Text(fact.label).font(.system(size: 12)).foregroundColor(.quiet)
                     Text(fact.value).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
                 }
             }
@@ -81,7 +81,7 @@ struct DeveloperPage: View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 8) {
             GridRow {
                 ForEach([L("App"), "Bundle ID", L("Installed"), L("Build"), "GitHub", L("Signature"), L("Location"), L("Running")], id: \.self) {
-                    Text($0).font(.system(size: 11, weight: .semibold)).foregroundColor(.secondary)
+                    Text($0).font(.system(size: 11, weight: .semibold)).foregroundColor(.quiet)
                 }
             }
             Divider().gridCellUnsizedAxes(.horizontal)
@@ -139,7 +139,7 @@ struct InspectorPage: View {
                             AppIconView(app: item, installed: hub.installed[item.id], size: 22)
                             Text(item.name).font(.system(size: 13))
                             Spacer()
-                            if hub.installed[item.id] == nil { Text(L("not installed")).font(.system(size: 10)).foregroundColor(.secondary) }
+                            if hub.installed[item.id] == nil { Text(L("not installed")).font(.system(size: 10)).foregroundColor(.quiet) }
                         }
                         .padding(.horizontal, 8).padding(.vertical, 6)
                         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(item.id == app?.id ? style.accentColor.opacity(0.25) : .clear))
@@ -165,7 +165,7 @@ struct InspectorPage: View {
                 AppIconView(app: app, installed: url, size: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(app.name).font(.system(size: 20, weight: .bold))
-                    Text(app.bundleID).font(.system(size: 12, design: .monospaced)).foregroundColor(.secondary).textSelection(.enabled)
+                    Text(app.bundleID).font(.system(size: 12, design: .monospaced)).foregroundColor(.quiet).textSelection(.enabled)
                 }
                 Spacer()
                 if inspection.busy.contains(app.id) { ProgressView().controlSize(.small) }
@@ -187,7 +187,7 @@ struct InspectorPage: View {
                             Image(systemName: check.passed ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundColor(check.passed ? .green : .red)
                             Text(check.title).font(.system(size: 12, weight: .medium))
                             Spacer()
-                            Text(check.detail).font(.system(size: 11, design: .monospaced)).foregroundColor(.secondary).lineLimit(1).truncationMode(.middle)
+                            Text(check.detail).font(.system(size: 11, design: .monospaced)).foregroundColor(.quiet).lineLimit(1).truncationMode(.middle)
                         }
                     }
                 }
@@ -296,7 +296,7 @@ struct LogsPage: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.black.opacity(0.18)))
             .overlay { if list.isEmpty { Note(log.entries.isEmpty ? L("The log is empty.") : L("No lines fit these filters.")) } }
             HStack(spacing: 8) {
-                Text(L("%d of %d lines", list.count, log.entries.count)).font(.system(size: 11)).foregroundColor(.secondary)
+                Text(L("%d of %d lines", list.count, log.entries.count)).font(.system(size: 11)).foregroundColor(.quiet)
                 Spacer()
                 Button(L("Copy")) { Diagnostics.copy(list.reversed().map(\.line).joined(separator: "\n")) }.disabled(list.isEmpty)
                 Button(L("Export…")) { export(list) }.disabled(list.isEmpty)
@@ -339,14 +339,14 @@ struct LogRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: entry.level.symbol).foregroundColor(colour).frame(width: 14)
-                Text(Log.stamp.string(from: entry.date)).foregroundColor(.secondary)
-                Text(entry.category.rawValue).foregroundColor(.secondary).frame(width: 74, alignment: .leading)
-                Text(entry.app ?? "nuviko").foregroundColor(.secondary).frame(width: 64, alignment: .leading)
+                Text(Log.stamp.string(from: entry.date)).foregroundColor(.quiet)
+                Text(entry.category.rawValue).foregroundColor(.quiet).frame(width: 74, alignment: .leading)
+                Text(entry.app ?? "nuviko").foregroundColor(.quiet).frame(width: 64, alignment: .leading)
                 Text(entry.message).lineLimit(isOpen ? nil : 1)
-                if entry.detail != nil && !isOpen { Image(systemName: "ellipsis.circle").foregroundColor(.secondary) }
+                if entry.detail != nil && !isOpen { Image(systemName: "ellipsis.circle").foregroundColor(.quiet) }
             }
             if isOpen, let detail = entry.detail {
-                Text(detail).foregroundColor(.secondary).textSelection(.enabled).padding(.leading, 22)
+                Text(detail).foregroundColor(.quiet).textSelection(.enabled).padding(.leading, 22)
             }
         }
         .font(.system(size: 11, design: .monospaced))
@@ -372,7 +372,7 @@ struct IntegrationsPage: View {
                     HStack {
                         Button(L("Ask all apps")) { askAll() }.disabled(asking)
                         if asking { ProgressView().controlSize(.small) }
-                        if let answer { Text(answer).font(.system(size: 12)).foregroundColor(.secondary) }
+                        if let answer { Text(answer).font(.system(size: 12)).foregroundColor(.quiet) }
                         Spacer()
                     }.controlSize(.small)
                 }
@@ -429,7 +429,7 @@ struct LinkFacts: View {
                 Spacer()
                 if status != .notInstalled {
                     if testing { ProgressView().controlSize(.small) }
-                    if let result { Text(result ? L("Answered") : L("No answer")).font(.system(size: 12)).foregroundColor(result ? .green : .orange) }
+                    if let result { Text(result ? L("Answered") : L("No answer")).font(.system(size: 12)).foregroundColor(result ? .green : .notice) }
                     Button(L("Test connection")) {
                         testing = true
                         Task { result = await links.test(app); testing = false }

@@ -89,8 +89,8 @@ struct LookPage: View {
             Row(L("Colour")) { segments(L("Colour"), bind(\.progress.fill), ProgressLook.Fill.allCases.map { ($0, $0.title) }) }
             if bar.fill == .own { HStack(spacing: 4) { colours(bind(\.progress.colour)) } }
             if bar.fill == .gradient {
-                HStack(spacing: 4) { Text(L("From")).font(.system(size: 12)).foregroundColor(.secondary).frame(width: 36, alignment: .leading); colours(bind(\.progress.colour)) }
-                HStack(spacing: 4) { Text(L("To")).font(.system(size: 12)).foregroundColor(.secondary).frame(width: 36, alignment: .leading); colours(bind(\.progress.colour2)) }
+                HStack(spacing: 4) { Text(L("From")).font(.system(size: 12)).foregroundColor(.quiet).frame(width: 36, alignment: .leading); colours(bind(\.progress.colour)) }
+                HStack(spacing: 4) { Text(L("To")).font(.system(size: 12)).foregroundColor(.quiet).frame(width: 36, alignment: .leading); colours(bind(\.progress.colour2)) }
             }
             if !bar.shape.canWave || !bar.wavy { MenuRow(L("Movement"), bind(\.progress.motion), (bar.shape.canWave ? [ProgressLook.Motion.none, .pulse] : ProgressLook.Motion.allCases).map { ($0, $0.title) }) }
             SwitchRow(L("Show percentage"), bind(\.progress.showsPercent))
@@ -115,7 +115,7 @@ struct LookPage: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("This style in all your apps")).font(.system(size: 14, weight: .semibold))
-                        Text(apps.map(\.name).joined(separator: ", ")).font(.system(size: 12)).foregroundColor(.secondary)
+                        Text(apps.map(\.name).joined(separator: ", ")).font(.system(size: 12)).foregroundColor(.quiet)
                     }
                     Spacer()
                     Button(sent ? L("Done") : L("Use everywhere")) {
@@ -123,7 +123,7 @@ struct LookPage: View {
                         sent = true
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { sent = false }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.familyMain)
                 }
                 Note(L("The theme %@ goes to every app; closed apps get it as soon as they open. Your own colours in each app stay.", settings.values.uiTheme.title))
             }
@@ -181,7 +181,7 @@ struct LookPage: View {
         HStack(spacing: 8) {
             // Undo only while nothing changed since; after a new change it would throw that away.
             if let old = beforeStandard, isStandard {
-                Text(L("Back to the standard look.")).font(.system(size: 12)).foregroundColor(.secondary)
+                Text(L("Back to the standard look.")).font(.system(size: 12)).foregroundColor(.quiet)
                 Button(L("Undo")) {
                     settings.change { $0.uiTheme = old.theme; $0.uiAppearance = old.appearance; $0.uiLook = old.look }
                     beforeStandard = nil
@@ -222,7 +222,7 @@ struct LookPage: View {
                     Text(item.name).font(.system(size: 13, weight: isCurrent ? .semibold : .regular)).lineLimit(1)
                     Spacer(minLength: 4)
                     if isCurrent {
-                        Text(L("In use")).font(.system(size: 11)).foregroundColor(.secondary)
+                        Text(L("In use")).font(.system(size: 11)).foregroundColor(.quiet)
                     } else {
                         Button(L("Use")) { settings.change { $0.uiTheme = item.uiTheme; $0.uiAppearance = item.uiAppearance; $0.uiLook = item.uiLook } }.controlSize(.small)
                     }

@@ -12,8 +12,8 @@ struct HomePage: View {
             VStack(alignment: .leading, spacing: 20) {
                 if hub.isWelcoming {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(L("Welcome to Nuviko")).font(.system(size: 24, weight: .bold))
-                        Text(L("All apps of the family in one place: install them, open them and keep them up to date.")).font(.system(size: 13)).foregroundColor(.secondary)
+                        Text(L("Welcome to Nuviko")).familyHeading(28)
+                        Text(L("All apps of the family in one place: install them, open them and keep them up to date.")).font(.system(size: 13)).foregroundColor(.quiet)
                     }
                 }
                 notices
@@ -93,12 +93,12 @@ private struct LaunchTile: View {
                     .overlay(alignment: .topTrailing) {
                         if state.isUpdate { Circle().fill(style.accentColor).frame(width: 14, height: 14).overlay(Circle().stroke(Color.white, lineWidth: 2)) }
                     }
-                Text(app.name).font(.system(size: 13, weight: .semibold))
+                Text(app.name).familyHeading(14)
                 // The time goes on while the window stays open.
-                TimelineView(.periodic(from: .now, by: 30)) { _ in Text(used(short: true)).font(.system(size: 11)).foregroundColor(.secondary).lineLimit(1) }
+                TimelineView(.periodic(from: .now, by: 30)) { _ in Text(used(short: true)).font(.system(size: 11)).foregroundColor(.quiet).lineLimit(1) }
             }
             .padding(.vertical, 14).frame(maxWidth: .infinity)
-            .background(style.shape().fill(Color(nsColor: style.box)).brightness(isHovered ? 0.04 : 0))
+            .background(CardFill(app: app, isHovered: isHovered))
             .overlay(style.shape().strokeBorder(Color(nsColor: style.border), lineWidth: 1))
             .contentShape(style.shape())
         }

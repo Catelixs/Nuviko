@@ -8,7 +8,7 @@ struct UpdatesPage: View {
     var body: some View {
         FindablePage {
             VStack(alignment: .leading, spacing: 18) {
-                UpdateSummary(hub: hub)
+                UpdateSummary(hub: hub, hasRowsBelow: true)
                 NuvikoUpdateRow()
                 let ready = hub.apps.filter { hub.state($0).isUpdate }
                 if !ready.isEmpty {
@@ -38,7 +38,7 @@ struct UpdatesPage: View {
                 }
                 history
             }
-            .padding(.horizontal, 24).padding(.vertical, 6).frame(maxWidth: 900).frame(maxWidth: .infinity)
+            .padding(.horizontal, 24).padding(.vertical, 6).frame(maxWidth: 1100).frame(maxWidth: .infinity)
         }
     }
 
@@ -77,14 +77,14 @@ private struct HistoryRow: View {
         HStack(spacing: 10) {
             Image(systemName: entry.succeeded ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundColor(entry.succeeded ? .green : .red)
             Text(entry.from.map { "\(entry.name) \($0) → \(entry.to)" } ?? L("%@ %@ installed", entry.name, entry.to)).font(.system(size: 13))
-            if !entry.succeeded { Text(L("did not work")).font(.system(size: 12)).foregroundColor(.secondary) }
+            if !entry.succeeded { Text(L("did not work")).font(.system(size: 12)).foregroundColor(.quiet) }
             Spacer()
             if canGoBack, let from = entry.from {
                 Button(L("Put back %@…", from)) { asks = true }
                     .controlSize(.small).disabled(hub.activity[entry.app] != nil)
                     .help(L("Does the new version not work well? Go back to the version you had, without internet. Your settings stay."))
             }
-            Text(entry.date.day + " " + entry.date.time).font(.system(size: 12)).foregroundColor(.secondary)
+            Text(entry.date.day + " " + entry.date.time).font(.system(size: 12)).foregroundColor(.quiet)
         }
         .confirmationDialog(L("Put back %@ %@?", entry.name, entry.from ?? ""), isPresented: $asks) {
             Button(L("Put it back")) { if let app = hub.apps.first(where: { $0.id == entry.app }) { Task { await hub.restorePrevious(app) } } }
@@ -104,10 +104,10 @@ private struct UpdateRow: View {
             HStack(alignment: .top, spacing: 12) {
                 AppIconView(app: app, installed: hub.installed[app.id], size: 48)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(app.name).font(.system(size: 14, weight: .semibold))
+                    Text(app.name).familyHeading(15)
                     Text([L("Version %@ → %@", old, release.version), release.size > 0 ? Diagnostics.bytes(Int64(release.size)) : nil, release.date?.day]
-                        .compactMap { $0 }.joined(separator: " · ")).font(.system(size: 12)).foregroundColor(.secondary)
-                    Text(ReleaseNotes.text(release.notes, short: true)).font(.system(size: 12)).lineLimit(3).foregroundColor(.secondary)
+                        .compactMap { $0 }.joined(separator: " · ")).font(.system(size: 12)).foregroundColor(.quiet)
+                    Text(ReleaseNotes.text(release.notes, short: true)).font(.system(size: 12)).lineLimit(3).foregroundColor(.quiet)
                     if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure) }
                 }
                 Spacer(minLength: 8)

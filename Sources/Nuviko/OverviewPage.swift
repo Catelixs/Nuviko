@@ -46,7 +46,7 @@ struct OverviewPage: View {
 
     private func tile(_ title: String, _ value: String, _ icon: String, highlighted: Bool = false, note: String? = nil, help: String = "") -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: icon).font(.system(size: 12)).foregroundColor(highlighted ? style.accentColor : .secondary)
+            Label(title, systemImage: icon).font(.system(size: 12)).foregroundColor(highlighted ? style.accentColor : .quiet)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(projects.stats.isEmpty && projects.isLoading ? "…" : value).font(.system(size: 24, weight: .bold)).monospacedDigit()
                 if let note { Text(note).font(.system(size: 11)).foregroundColor(.green).lineLimit(1).minimumScaleFactor(0.7) }
@@ -75,7 +75,7 @@ struct OverviewPage: View {
             AppIconView(app: app, installed: hub.installed[app.id], size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(app.name).font(.system(size: 14, weight: .semibold))
-                Text(app.repository).font(.system(size: 11)).foregroundColor(.secondary)
+                Text(app.repository).font(.system(size: 11)).foregroundColor(.quiet)
             }
             .frame(minWidth: 84, maxWidth: 120, alignment: .leading).layoutPriority(1)
             column(L("On GitHub"), release.map { "v\($0.version)" } ?? (hub.unpublished.contains(app.id) ? L("Nothing yet") : "?"), release?.date.map { $0.ago })
@@ -112,9 +112,9 @@ struct OverviewPage: View {
 
     private func column(_ title: String, _ value: String, _ note: String?, warn: Bool = false, width: Double = 108) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.system(size: 10, weight: .medium)).foregroundColor(.secondary).textCase(.uppercase)
+            Text(title).font(.system(size: 10, weight: .medium)).foregroundColor(.quiet).textCase(.uppercase)
             Text(value).font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).truncationMode(.middle)
-            Text(note ?? " ").font(.system(size: 11)).foregroundColor(warn ? .orange : .secondary).lineLimit(1).help(note ?? "")
+            Text(note ?? " ").font(.system(size: 11)).foregroundColor(warn ? .notice : .quiet).lineLimit(1).help(note ?? "")
         }
         // Shrinks with the window; a note that does not fit shows in full when you point at it.
         .frame(minWidth: 64, maxWidth: width, alignment: .leading)
@@ -127,7 +127,7 @@ struct OverviewPage: View {
             Row(L("Projects folder")) {
                 HStack(spacing: 8) {
                     if let path = settings.values.projectsFolder {
-                        Text((path as NSString).abbreviatingWithTildeInPath).foregroundColor(.secondary).lineLimit(1).truncationMode(.middle)
+                        Text((path as NSString).abbreviatingWithTildeInPath).foregroundColor(.quiet).lineLimit(1).truncationMode(.middle)
                     }
                     Button(settings.values.projectsFolder == nil ? L("Choose…") : L("Change…")) { projects.chooseFolder() }
                 }
@@ -146,9 +146,9 @@ struct OwnDownloadsRow: View {
     var body: some View {
         let mine = projects.stats.values.reduce(0) { $0 + $1.mine }
         HStack(spacing: 8) {
-            Image(systemName: "person.crop.circle.badge.minus").foregroundColor(.secondary)
+            Image(systemName: "person.crop.circle.badge.minus").foregroundColor(.quiet)
             Text(mine == 0 ? L("Every download counts, also your own tests and installs.") : L("Without %d downloads of your own.", mine))
-                .font(.system(size: 12)).foregroundColor(.secondary)
+                .font(.system(size: 12)).foregroundColor(.quiet)
             Spacer()
             Button(L("These were all mine…")) { asks = true }.disabled(projects.raw.isEmpty)
             if !own.isEmpty { Button(L("Count them again")) { own.forget() } }
@@ -184,10 +184,10 @@ struct GoingBackSection: View {
                             Text(app.name).font(.system(size: 13, weight: .semibold)).frame(width: 90, alignment: .leading)
                             Text(total == 0 ? L("Nobody went back") : total == 1 ? L("1 download of an older version")
                                  : L("%d downloads of an older version", total))
-                                .font(.system(size: 13)).foregroundColor(total == 0 ? .secondary : .primary)
+                                .font(.system(size: 13)).foregroundColor(total == 0 ? .quiet : .primary)
                             Spacer()
                             Text(goingBack.perVersion(app.id, stat).prefix(3).map { "v\($0.version): \($0.count)" }.joined(separator: " · "))
-                                .font(.system(size: 12)).foregroundColor(.secondary)
+                                .font(.system(size: 12)).foregroundColor(.quiet)
                         }
                     }
                     Note(L("Downloads of a version while a newer one was already out, counted from now on with GitHub's totals per version. Nothing about people. Going back with “Put it back” needs no download and is not counted; your own downloads are left out."))

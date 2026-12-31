@@ -571,6 +571,42 @@ struct NuvikoTests {
         }
     }
 
+    /// The family style: text, explanations, notices and buttons can be read on every theme, light and dark.
+    @Test func theCalmStyleCanBeReadOnEveryTheme() {
+        func over(_ top: NSColor, _ below: NSColor) -> NSColor {
+            let t = top.usingColorSpace(.sRGB)!, b = below.usingColorSpace(.sRGB)!, a = t.alphaComponent
+            return NSColor(srgbRed: t.redComponent * a + b.redComponent * (1 - a), green: t.greenComponent * a + b.greenComponent * (1 - a), blue: t.blueComponent * a + b.blueComponent * (1 - a), alpha: 1)
+        }
+        func contrast(_ one: NSColor, _ two: NSColor) -> Double {
+            let l = [one.brightnessForEye, two.brightnessForEye].sorted()
+            return Double((l[1] + 0.05) / (l[0] + 0.05))
+        }
+        for theme in UITheme.allCases {
+            for dark in [true, false] {
+                var values = Preferences()
+                values.uiTheme = theme
+                let style = Style(values, dark: dark, mood: nil)
+                for back in style.colours {
+                    var card = over(style.box, back)
+                    if style.tintsCards {
+                        // The strongest tint of all apps.
+                        for hex in FamilyColour.apps.values {
+                            let app = FamilyColour.pair(light: hex, dark: hex).usingColorSpace(.sRGB)!.withAlphaComponent(dark ? 0.17 : 0.13), tinted = over(app, card)
+                            #expect(contrast(FamilyColour.fixed(FamilyColour.quiet, dark: dark), tinted) >= 4.5, "tint \(dark)")
+                        }
+                        card = over(style.box, back)
+                    }
+                    for (name, colour) in [("quiet", FamilyColour.quiet), ("notice", FamilyColour.notice)] {
+                        let c = contrast(FamilyColour.fixed(colour, dark: dark), card)
+                        #expect(c >= 4.5, "\(name) \(theme) dark \(dark): \(c)")
+                    }
+                }
+                let text = contrast(NSColor(style.onAccent), style.accent)
+                #expect(text >= 4.5, "button \(theme) dark \(dark): \(text)")
+            }
+        }
+    }
+
     @Test func everyReadyMadeColourHasAName() {
         for hex in UILook.colours { #expect(!UILook.name(of: hex).hasPrefix("#"), "\(hex)") }
         #expect(Set(UILook.colours.map { UILook.name(of: $0) }).count == UILook.colours.count)

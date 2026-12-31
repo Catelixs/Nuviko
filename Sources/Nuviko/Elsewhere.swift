@@ -174,7 +174,7 @@ struct ElsewhereLine: View {
     var body: some View {
         if let copy = hub.elsewhere[app.id] {
             HStack(spacing: 8) {
-                Image(systemName: "doc.on.doc.fill").foregroundColor(.orange)
+                Image(systemName: "doc.on.doc.fill").foregroundColor(.notice)
                 Text(text(copy)).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 Button(L("Show")) { hub.showElsewhere(app) }.buttonStyle(.link).controlSize(.small)

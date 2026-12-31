@@ -187,19 +187,19 @@ struct UpdateSettings: View {
                 Text("\(AppInfo.version) Beta")
                 OwnNotesButton()
             }
-            .foregroundColor(.secondary)
+            .foregroundColor(.quiet)
         }
         if Updater.canInstall, let kept = Installer.previous(AppInfo.name, besides: AppInfo.version) {
             Row(L("Previous version: %@", kept.version)) { Button(L("Put it back")) { updates.restorePrevious() }.disabled(updates.state == .installing) }
         }
         Row(L("New versions")) {
             if let release = updates.available {
-                Button(Updater.canInstall ? L("Update now") : L("Go to download")) { updates.install(release) }.buttonStyle(.borderedProminent)
+                Button(Updater.canInstall ? L("Update now") : L("Go to download")) { updates.install(release) }.buttonStyle(.familyMain)
             } else {
                 Button(L("Check now")) { updates.check() }.disabled(updates.state == .checking || updates.state == .installing)
             }
         }
-        Text(L("Nuviko then asks GitHub for the newest version of itself and of your apps. Nothing about you or your Mac is sent.")).font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(L("Nuviko then asks GitHub for the newest version of itself and of your apps. Nothing about you or your Mac is sent.")).font(.system(size: 12)).foregroundColor(.quiet).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -214,22 +214,22 @@ struct NuvikoUpdateRow: View {
         HStack(spacing: 12) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Nuviko").font(.system(size: 14, weight: .semibold))
-                Text(line).font(.system(size: 12)).foregroundColor(.secondary)
+                Text("Nuviko").familyHeading(15)
+                Text(line).font(.system(size: 12)).foregroundColor(.quiet)
             }
             Spacer()
             if updates.state == .installing {
                 // The same bar as the other apps: how far the download is, then busy while it is put in place.
                 UpdateBar(part: updates.part)
                 Text(updates.part != nil ? L("Downloading… %d%%", Int((updates.part ?? 0) * 100)) : L("Installing…"))
-                    .font(.system(size: 12)).foregroundColor(.secondary).monospacedDigit()
+                    .font(.system(size: 12)).foregroundColor(.quiet).monospacedDigit()
             } else if updates.state == .checking { ProgressView().controlSize(.small) }
             // "Check now" above this list also asks for Nuviko itself, so this row only gets its own button when that one
             // is not there (no apps yet: the summary then offers the App Library instead).
             if let release = updates.available {
                 OwnNotesButton(release: release)
                 Button(Updater.canInstall ? L("Update") : L("Go to download")) { updates.install(release) }
-                    .buttonStyle(.borderedProminent).disabled(!online.isOnline)
+                    .buttonStyle(.familyMain).disabled(!online.isOnline)
             } else if hub.installed.isEmpty {
                 Button(L("Check now")) { updates.check() }
                     .disabled(updates.state == .checking || updates.state == .installing || !online.isOnline)

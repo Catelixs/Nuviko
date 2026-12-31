@@ -120,9 +120,9 @@ private struct InstallAllRow: View {
         let missing = hub.missing, bytes = missing.reduce(0) { $0 + $1.release.size }
         if missing.count > 1 {
             HStack(spacing: 10) {
-                Text(L("Want to try them all? Nothing opens by itself, so you can begin with one.")).font(.system(size: 12)).foregroundColor(.secondary)
+                Text(L("Want to try them all? Nothing opens by itself, so you can begin with one.")).font(.system(size: 12)).foregroundColor(.quiet)
                 Spacer(minLength: 4)
-                if bytes > 0 { Text(Diagnostics.bytes(Int64(bytes))).font(.system(size: 12)).foregroundColor(.secondary) }
+                if bytes > 0 { Text(Diagnostics.bytes(Int64(bytes))).font(.system(size: 12)).foregroundColor(.quiet) }
                 Button(L("Install all (%d)", missing.count)) { Task { await hub.installAll() } }.disabled(!online.isOnline)
             }
         }
@@ -135,10 +135,10 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundColor(.secondary)
+            Image(systemName: "magnifyingglass").foregroundColor(.quiet)
             TextField(prompt, text: $text).textFieldStyle(.plain)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundColor(.secondary) }.buttonStyle(.plain).accessibilityLabel(L("Clear"))
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundColor(.quiet) }.buttonStyle(.plain).accessibilityLabel(L("Clear"))
             }
         }
         .padding(.horizontal, 9).frame(height: 28)
@@ -151,6 +151,8 @@ struct SearchField: View {
 /// Whether there are updates, with the buttons for them. On the home page and the updates page.
 struct UpdateSummary: View {
     @ObservedObject var hub: Hub
+    /// On the updates page the app itself is right below, with its own button.
+    var hasRowsBelow = false
     @ObservedObject private var online = NuvikoOnline.shared
     @ObservedObject private var nuviko = Updates.shared
     @Environment(\.style) private var style
@@ -164,29 +166,31 @@ struct UpdateSummary: View {
             let unknown = none && hub.lastCheckFailed
             let empty = none && hub.installed.isEmpty && !unknown
             Image(systemName: !online.isOnline ? "wifi.slash" : unknown ? "exclamationmark.triangle.fill" : empty ? "square.grid.2x2.fill" : none ? "checkmark.seal.fill" : "arrow.down.circle.fill")
-                .font(.system(size: 30)).foregroundColor(!online.isOnline || unknown ? .orange : empty ? style.accentColor : none ? .green : style.accentColor)
+                .font(.system(size: 30)).foregroundColor(!online.isOnline || unknown ? .notice : empty ? style.accentColor : none ? .green : style.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text(headline(updates)).font(.system(size: 16, weight: .semibold))
+                Text(headline(updates)).familyHeading(17)
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
                     Text(online.isOnline ? detail : L("Installing and updating work again once you are online. Your apps work as usual."))
-                        .font(.system(size: 12)).foregroundColor(.secondary)
+                        .font(.system(size: 12)).foregroundColor(.quiet)
                 }
             }
             Spacer()
             if isRenewing { UpdateBar(part: nuviko.part) } else if hub.isChecking { ProgressView().controlSize(.small) }
             if empty && online.isOnline && !hub.isChecking {
                 // Nothing to check yet: the first step is choosing an app.
-                Button(L("Open the App Library")) { Navigation.shared.tab = .library }.buttonStyle(.borderedProminent)
+                Button(L("Open the App Library")) { Navigation.shared.tab = .library }.buttonStyle(.familyMain)
             } else {
                 Button(L("Check now")) { Task { await hub.check() } }.disabled(hub.isChecking || isRenewing || !online.isOnline)
             }
             let allowed = hub.allowedUpdates
-            if !allowed.isEmpty {
+            if hasRowsBelow && allowed.count < 2 {
+                EmptyView()
+            } else if !allowed.isEmpty {
                 Button(allowed.count == 1 ? L("Update") : L("Update all (%d)", allowed.count)) { Task { await hub.updateAll() } }
-                    .buttonStyle(.borderedProminent).disabled(!hub.activity.isEmpty || !online.isOnline)
+                    .buttonStyle(.familyMain).disabled(!hub.activity.isEmpty || !online.isOnline)
             } else if updates.isEmpty, let release = nuviko.available {
                 Button(Updater.canInstall ? L("Update") : L("Go to download")) { nuviko.install(release) }
-                    .buttonStyle(.borderedProminent).disabled(!hub.activity.isEmpty || !online.isOnline)
+                    .buttonStyle(.familyMain).disabled(!hub.activity.isEmpty || !online.isOnline)
             }
         }
         .controlSize(.large)
@@ -240,8 +244,8 @@ struct NuvikoCard: View {
                 HStack(spacing: 10) {
                     icon(40)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Nuviko").font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                        Text(Self.slogan).font(.system(size: 11)).foregroundColor(.secondary).lineLimit(1)
+                        Text("Nuviko").familyHeading(15).lineLimit(1)
+                        Text(Self.slogan).font(.system(size: 11)).foregroundColor(.quiet).lineLimit(1)
                     }
                     Spacer(minLength: 4)
                     action.controlSize(.small).fixedSize()
@@ -253,16 +257,17 @@ struct NuvikoCard: View {
                         icon(72)
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 7) {
-                                Text("Nuviko").font(.system(size: 18, weight: .bold))
+                                Text("Nuviko").familyHeading(19)
                                 if update != nil { Tag(text: L("Update"), colour: style.accentColor) } else { Tag(text: L("This app"), colour: .green) }
                             }
                             Text(Self.slogan).font(.system(size: 13, weight: .medium))
-                            Text(Self.summary).font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true).lineLimit(3)
+                            Text(Self.summary).font(.system(size: 12)).foregroundColor(.quiet).fixedSize(horizontal: false, vertical: true).lineLimit(3)
                         }
                         Spacer(minLength: 0)
                     }
+                    Spacer(minLength: 0)
                     HStack(spacing: 8) {
-                        Text(line).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1)
+                        Text(line).font(.system(size: 12)).foregroundColor(.quiet).lineLimit(1)
                         Spacer(minLength: 4)
                         action
                     }
@@ -272,7 +277,7 @@ struct NuvikoCard: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(style.shape().fill(Color(nsColor: style.box)).brightness(isHovered ? 0.03 : 0))
+        .background(CardFill(id: "nuviko", isHovered: isHovered))
         .overlay(style.shape().strokeBorder(update != nil ? style.accentColor.opacity(0.7) : Color(nsColor: style.border), lineWidth: update != nil ? 2 : 1))
         .contentShape(style.shape())
         .onTapGesture { Navigation.shared.tab = .updates }
@@ -295,7 +300,7 @@ struct NuvikoCard: View {
             ProgressView().controlSize(.small)
         } else if let release = updates.available {
             Button(Updater.canInstall ? L("Update") : L("Go to download")) { updates.install(release) }
-                .buttonStyle(.borderedProminent).disabled(!online.isOnline)
+                .buttonStyle(.familyMain).disabled(!online.isOnline)
         }
     }
 }
@@ -313,7 +318,7 @@ struct AppCard: View {
             if compact { small(state) } else { large(state) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(style.shape().fill(Color(nsColor: style.box)).brightness(isHovered ? 0.03 : 0))
+        .background(CardFill(app: app, isHovered: isHovered))
         .overlay(style.shape().strokeBorder(state.isUpdate ? style.accentColor.opacity(0.7) : Color(nsColor: style.border), lineWidth: state.isUpdate ? 2 : 1))
         .contentShape(style.shape())
         .onTapGesture { Navigation.shared.show(app) }
@@ -328,8 +333,8 @@ struct AppCard: View {
                 AppIconView(app: app, installed: hub.installed[app.id], size: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     // The button already tells the state; a badge would not fit.
-                    CardName(app: app, size: 14, weight: .semibold)
-                    Text(app.slogan.localized).font(.system(size: 11)).foregroundColor(.secondary).lineLimit(1)
+                    CardName(app: app, size: 15)
+                    Text(app.slogan.localized).font(.system(size: 11)).foregroundColor(.quiet).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 AppActions(app: app, hub: hub, compact: true, narrow: true).controlSize(.small).fixedSize()
@@ -346,16 +351,18 @@ struct AppCard: View {
                 AppIconView(app: app, installed: hub.installed[app.id], size: 72)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 7) {
-                        CardName(app: app, size: 18, weight: .bold)
+                        CardName(app: app, size: 19)
                         StateBadge(state: state)
                     }
                     Text(app.slogan.localized).font(.system(size: 13, weight: .medium))
-                    Text(app.summary.localized).font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true).lineLimit(3)
+                    Text(app.summary.localized).font(.system(size: 12)).foregroundColor(.quiet).fixedSize(horizontal: false, vertical: true).lineLimit(3)
                 }
                 Spacer(minLength: 0)
             }
+            // The buttons of a row of cards stand at the same height.
+            Spacer(minLength: 0)
             HStack(spacing: 8) {
-                Text(stateLine(state)).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1)
+                Text(stateLine(state)).font(.system(size: 12)).foregroundColor(.quiet).lineLimit(1)
                 Spacer(minLength: 4)
                 // The buttons keep their words; the line next to them gets shorter instead.
                 AppActions(app: app, hub: hub, compact: true).fixedSize()
@@ -387,10 +394,9 @@ struct AppCard: View {
 private struct CardName: View {
     let app: CatalogApp
     let size: CGFloat
-    let weight: Font.Weight
 
     var body: some View {
-        Button { Navigation.shared.show(app) } label: { Text(app.name).font(.system(size: size, weight: weight)).lineLimit(1) }
+        Button { Navigation.shared.show(app) } label: { Text(app.name).familyHeading(size).lineLimit(1) }
             .buttonStyle(.plain).accessibilityHint(L("Show more about %@", app.name))
     }
 }
@@ -449,7 +455,7 @@ struct FailureLine: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.notice)
             Text(text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button(L("Try again")) { Task { await hub.tryAgain(app) } }.controlSize(.small).disabled(hub.activity[app.id] != nil)
@@ -486,19 +492,25 @@ struct AppActions: View {
         switch state {
         case .notInstalled(let release):
             if !compact { notesButton(release) }
-            Button(L("Install")) { Task { await hub.install(app) } }.buttonStyle(.borderedProminent).disabled(!online.isOnline)
+            Button(L("Install")) { Task { await hub.install(app) } }.buttonStyle(.familyMain).disabled(!online.isOnline)
         case .update(_, let release):
             // On a card three buttons do not fit: what is new is on the app's page and on the updates page.
             if !compact { notesButton(release) }
             Button(L("Open")) { hub.open(app) }
-            Button(L("Update")) { Task { await hub.install(app) } }.buttonStyle(.borderedProminent).disabled(!online.isOnline)
+            Button(L("Update")) { Task { await hub.install(app) } }.buttonStyle(.familyMain).disabled(!online.isOnline)
         case .upToDate, .installed:
-            if compact { more } else { Button(L("Remove…")) { asksRemove = true } }
-            Button(L("Open")) { hub.open(app) }.buttonStyle(.borderedProminent)
+            // On cards the colour is kept for what needs you: an update or something to install.
+            if compact {
+                more
+                Button(L("Open")) { hub.open(app) }
+            } else {
+                Button(L("Remove…")) { asksRemove = true }
+                Button(L("Open")) { hub.open(app) }.buttonStyle(.familyMain)
+            }
         // A build of the maker: only open it or show it, nothing that changes it.
         case .workingCopy:
             Button(L("Show in Finder")) { hub.showInFinder(app) }
-            Button(L("Open")) { hub.open(app) }.buttonStyle(.borderedProminent)
+            Button(L("Open")) { hub.open(app) }.buttonStyle(.familyMain)
         // Not out yet: there may be no page on GitHub at all, so no link that goes nowhere.
         case .comingSoon: EmptyView()
         case .notChecked:
@@ -530,10 +542,10 @@ struct AppActions: View {
         case .downloading(let part):
             UpdateBar(part: part, width: narrow ? 70 : 120)
             // The percentage already tells enough on a small card.
-            if !narrow || !AppSettings.shared.values.uiLook.progress.showsPercent { Text(L("Downloading…")).font(.system(size: 12)).foregroundColor(.secondary) }
-        case .installing: UpdateBar(part: nil, width: 80); Text(L("Installing…")).font(.system(size: 12)).foregroundColor(.secondary)
-        case .quitting: UpdateBar(part: nil, width: 80); Text(L("Closing %@…", app.name)).font(.system(size: 12)).foregroundColor(.secondary)
-        case .removing: UpdateBar(part: nil, width: 80); Text(L("Removing…")).font(.system(size: 12)).foregroundColor(.secondary)
+            if !narrow || !AppSettings.shared.values.uiLook.progress.showsPercent { Text(L("Downloading…")).font(.system(size: 12)).foregroundColor(.quiet) }
+        case .installing: UpdateBar(part: nil, width: 80); Text(L("Installing…")).font(.system(size: 12)).foregroundColor(.quiet)
+        case .quitting: UpdateBar(part: nil, width: 80); Text(L("Closing %@…", app.name)).font(.system(size: 12)).foregroundColor(.quiet)
+        case .removing: UpdateBar(part: nil, width: 80); Text(L("Removing…")).font(.system(size: 12)).foregroundColor(.quiet)
         }
     }
 }
@@ -589,9 +601,9 @@ struct ArrangeSheet: View {
             List {
                 ForEach(hub.ordered) { app in
                     HStack(spacing: 10) {
-                        Image(systemName: "line.3.horizontal").foregroundColor(.secondary)
+                        Image(systemName: "line.3.horizontal").foregroundColor(.quiet)
                         AppIconView(app: app, installed: hub.installed[app.id], size: 26)
-                        Text(app.name).foregroundColor(hidden.contains(app.id) ? .secondary : .primary)
+                        Text(app.name).foregroundColor(hidden.contains(app.id) ? .quiet : .primary)
                         Spacer()
                         Button { toggle(app.id) } label: {
                             Image(systemName: hidden.contains(app.id) ? "eye.slash" : "eye").frame(width: 22)

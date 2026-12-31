@@ -144,9 +144,9 @@ struct SearchPanel: View {
             Color.black.opacity(0.35).contentShape(Rectangle()).onTapGesture { search.close() }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 16)).foregroundColor(.secondary)
+                    Image(systemName: "magnifyingglass").font(.system(size: 16)).foregroundColor(.quiet)
                     TextField(L("Search settings, pages and apps"), text: $search.query).textFieldStyle(.plain).font(.system(size: 17)).focused($isTyping)
-                    Button { search.close() } label: { Image(systemName: "xmark.circle.fill").foregroundColor(.secondary) }
+                    Button { search.close() } label: { Image(systemName: "xmark.circle.fill").foregroundColor(.quiet) }
                         .buttonStyle(.plain).accessibilityLabel(L("Close"))
                 }
                 .padding(.horizontal, 16).frame(height: 50)
@@ -190,17 +190,17 @@ struct SearchPanel: View {
                 Image(systemName: tab.symbol).frame(width: 22)
                 Text(tab.title)
                 Spacer()
-                Text(L("Page")).font(.system(size: 11)).foregroundColor(.secondary)
+                Text(L("Page")).font(.system(size: 11)).foregroundColor(.quiet)
             case .app(let app):
                 AppIconView(app: app, installed: hub.installed[app.id], size: 22)
                 Text(app.name)
                 Spacer()
-                Text(L("App")).font(.system(size: 11)).foregroundColor(.secondary)
+                Text(L("App")).font(.system(size: 11)).foregroundColor(.quiet)
             case .setting(let setting):
-                Image(systemName: setting.tab.symbol).foregroundColor(.secondary).frame(width: 22)
+                Image(systemName: setting.tab.symbol).foregroundColor(.quiet).frame(width: 22)
                 Text(L(setting.title))
                 Spacer()
-                Text(setting.tab.title).font(.system(size: 11)).foregroundColor(.secondary)
+                Text(setting.tab.title).font(.system(size: 11)).foregroundColor(.quiet)
             }
         }
         .font(.system(size: 13)).padding(.horizontal, 10).frame(height: 34)
