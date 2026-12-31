@@ -18,7 +18,8 @@ struct HomePage: View {
                 }
                 notices
                 UpdateSummary(hub: hub).tourSpot(.summary)
-                yourApps
+                // Before the first app the card above already says so.
+                if !hub.installed.isEmpty { yourApps }
                 discover
             }
             .padding(.horizontal, 24).padding(.vertical, 6).frame(maxWidth: 1100).frame(maxWidth: .infinity)
@@ -29,7 +30,8 @@ struct HomePage: View {
 
     /// Only what went wrong; no technical details here.
     @ViewBuilder private var notices: some View {
-        let failed = hub.apps.filter { hub.failures[$0.id] != nil }
+        // An app that is not there yet says it on its own card, under Discover.
+        let failed = hub.apps.filter { app in hub.failures[app.id] != nil && !new.contains { $0.id == app.id } }
         if !failed.isEmpty {
             Panel(spacing: 10) {
                 ForEach(failed) { app in
@@ -48,13 +50,8 @@ struct HomePage: View {
         let apps = hub.recentlyUsed
         return VStack(alignment: .leading, spacing: 10) {
             Heading(L("Your apps"))
-            if apps.isEmpty && !hub.installed.isEmpty {
+            if apps.isEmpty {
                 Note(L("Your apps are hidden. Under Arrange in the App Library you can show them again."))
-            } else if apps.isEmpty {
-                Panel {
-                    Text(L("No apps of the family on this Mac yet")).font(.system(size: 14, weight: .semibold))
-                    Note(L("Look in the library and install one with a single click."))
-                }
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 12)], alignment: .leading, spacing: 12) {
                     ForEach(apps) { app in LaunchTile(app: app, hub: hub) }
@@ -65,29 +62,15 @@ struct HomePage: View {
 
     // MARK: Discover
 
+    private var new: [CatalogApp] { hub.arranged.filter { hub.installed[$0.id] == nil && hub.workingCopies[$0.id] == nil } }
+
     @ViewBuilder private var discover: some View {
-        let new = hub.arranged.filter { hub.installed[$0.id] == nil && hub.workingCopies[$0.id] == nil }
         if !new.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Heading(L("Discover"))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) {
                     ForEach(new) { app in
-                        Button { Navigation.shared.show(app) } label: {
-                            HStack(spacing: 12) {
-                                AppIconView(app: app, installed: nil, size: 48)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 6) { Text(app.name).font(.system(size: 14, weight: .semibold)); StateBadge(state: hub.state(app)) }
-                                    Text(app.slogan.localized).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(2)
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").foregroundColor(.secondary)
-                            }
-                            .padding(12)
-                            .background(style.shape().fill(Color(nsColor: style.box)))
-                            .overlay(style.shape().strokeBorder(Color(nsColor: style.border), lineWidth: 1))
-                            .contentShape(style.shape())
-                        }
-                        .buttonStyle(.plain)
+                        AppCard(app: app, hub: hub, compact: true)
                     }
                 }
             }

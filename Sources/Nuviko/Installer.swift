@@ -34,11 +34,41 @@ enum Installer {
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true)
     }
 
+    /// A folder for one download. The number of this process is in the name, so `clearLeftOvers` never touches one in use.
+    static func workFolder(of process: Int32 = getpid()) -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("Nuviko-install-\(process)-\(UUID().uuidString)", isDirectory: true)
+    }
+
+    /// What is left when Nuviko was stopped in the middle of installing (a crash, a forced quit): the download, and its disk
+    /// image that is still attached. macOS clears that only after days or a restart. Takes a moment, so never on the main thread.
+    static func clearLeftOvers() {
+        let files = FileManager.default
+        for folder in (try? files.contentsOfDirectory(at: files.temporaryDirectory, includingPropertiesForKeys: nil)) ?? [] {
+            let parts = folder.lastPathComponent.split(separator: "-", maxSplits: 3)
+            guard parts.count == 4, parts[0] == "Nuviko", parts[1] == "install", UUID(uuidString: String(parts[3])) != nil,
+                  let process = Int32(parts[2]), process > 0, process != getpid(),
+                  kill(process, 0) != 0, errno == ESRCH,
+                  (try? files.attributesOfItem(atPath: folder.path))?[.type] as? FileAttributeType == .typeDirectory else { continue }
+            let disk = folder.appendingPathComponent("disk", isDirectory: true)
+            if isMounted(disk) { try? run("/usr/bin/hdiutil", ["detach", disk.path, "-force", "-quiet"]) }
+            // Still attached: then it stays for the next time.
+            guard !isMounted(disk) else { continue }
+            try? files.removeItem(at: folder)
+            Log.info(.install, "Cleared what was left of an install that was stopped halfway")
+        }
+    }
+
+    /// Another disk begins at this folder.
+    static func isMounted(_ folder: URL) -> Bool {
+        var here = stat(), above = stat()
+        return lstat(folder.path, &here) == 0 && lstat(folder.deletingLastPathComponent().path, &above) == 0 && here.st_dev != above.st_dev
+    }
+
     /// Puts `release` in place of `existing`, or in `destination`. Gives where the app is now.
     static func install(name: String, bundleID: String, release: GitHub.Release, replacing existing: URL?,
                         progress: @escaping (Double) -> Void = { _ in }) async throws -> URL {
         let files = FileManager.default
-        let work = files.temporaryDirectory.appendingPathComponent("Nuviko-\(name)-\(UUID().uuidString)", isDirectory: true)
+        let work = workFolder()
         try files.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: work) }
 
@@ -284,7 +314,10 @@ enum Installer {
     /// Opens it again after an update, without a window: the apps of the family understand `--background`.
     static func reopen(_ app: URL, inBackground: Bool) {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["NUVIKO_NO_OPEN"] != nil { return }
+        if ProcessInfo.processInfo.environment["NUVIKO_NO_OPEN"] != nil {
+            Log.info(.app, "Would open \(app.lastPathComponent)")
+            return
+        }
         #endif
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = !inBackground

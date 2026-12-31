@@ -83,6 +83,7 @@ struct LibraryPage: View {
                             Note(search.isEmpty ? L("Nothing here at the moment.") : L("Try other words, or look in all apps."))
                         }
                     }
+                    if search.isEmpty, filter == .notInstalled || filter == .all && hub.isWelcoming { InstallAllRow(hub: hub) }
                     let compact = settings.values.compactCards
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 290 : 340), spacing: compact ? 10 : 16)], spacing: compact ? 10 : 16) {
                         if showsNuviko { NuvikoCard(compact: compact) }
@@ -107,6 +108,24 @@ struct LibraryPage: View {
         guard option == .updates else { return "" }
         let n = hub.updates.count + (updates.available == nil ? 0 : 1)
         return n > 0 ? " (\(n))" : ""
+    }
+}
+
+/// All apps in one go, for who wants to try everything. It goes away as soon as it is clicked.
+private struct InstallAllRow: View {
+    @ObservedObject var hub: Hub
+    @ObservedObject private var online = NuvikoOnline.shared
+
+    var body: some View {
+        let missing = hub.missing, bytes = missing.reduce(0) { $0 + $1.release.size }
+        if missing.count > 1 {
+            HStack(spacing: 10) {
+                Text(L("Want to try them all? Nothing opens by itself, so you can begin with one.")).font(.system(size: 12)).foregroundColor(.secondary)
+                Spacer(minLength: 4)
+                if bytes > 0 { Text(Diagnostics.bytes(Int64(bytes))).font(.system(size: 12)).foregroundColor(.secondary) }
+                Button(L("Install all (%d)", missing.count)) { Task { await hub.installAll() } }.disabled(!online.isOnline)
+            }
+        }
     }
 }
 
@@ -309,11 +328,11 @@ struct AppCard: View {
                 AppIconView(app: app, installed: hub.installed[app.id], size: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     // The button already tells the state; a badge would not fit.
-                    Text(app.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    CardName(app: app, size: 14, weight: .semibold)
                     Text(app.slogan.localized).font(.system(size: 11)).foregroundColor(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                AppActions(app: app, hub: hub, compact: true).controlSize(.small).fixedSize()
+                AppActions(app: app, hub: hub, compact: true, narrow: true).controlSize(.small).fixedSize()
             }
             if let failure = hub.failures[app.id] { FailureLine(app: app, hub: hub, text: failure) }
             ElsewhereLine(app: app, hub: hub)
@@ -327,7 +346,7 @@ struct AppCard: View {
                 AppIconView(app: app, installed: hub.installed[app.id], size: 72)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 7) {
-                        Text(app.name).font(.system(size: 18, weight: .bold))
+                        CardName(app: app, size: 18, weight: .bold)
                         StateBadge(state: state)
                     }
                     Text(app.slogan.localized).font(.system(size: 13, weight: .medium))
@@ -361,6 +380,18 @@ struct AppCard: View {
         case .notInstalled(let release): return AppState.line(state) + (release.size > 0 ? " · " + Diagnostics.bytes(Int64(release.size)) : "")
         default: return AppState.line(state)
         }
+    }
+}
+
+/// The name on a card. The whole card can be clicked; this is the button for VoiceOver and the keyboard.
+private struct CardName: View {
+    let app: CatalogApp
+    let size: CGFloat
+    let weight: Font.Weight
+
+    var body: some View {
+        Button { Navigation.shared.show(app) } label: { Text(app.name).font(.system(size: size, weight: weight)).lineLimit(1) }
+            .buttonStyle(.plain).accessibilityHint(L("Show more about %@", app.name))
     }
 }
 
@@ -432,6 +463,8 @@ struct AppActions: View {
     @ObservedObject var hub: Hub
     /// On a card: the less common things go in a menu.
     var compact = false
+    /// On a small card: a shorter bar, so the words of the app stay whole.
+    var narrow = false
     @Local private var asksRemove = false
     @Local private var showsNotes = false
     @ObservedObject private var online = NuvikoOnline.shared
@@ -495,8 +528,9 @@ struct AppActions: View {
     @ViewBuilder private func progress(_ activity: Activity) -> some View {
         switch activity {
         case .downloading(let part):
-            UpdateBar(part: part)
-            Text(L("Downloading…")).font(.system(size: 12)).foregroundColor(.secondary)
+            UpdateBar(part: part, width: narrow ? 70 : 120)
+            // The percentage already tells enough on a small card.
+            if !narrow || !AppSettings.shared.values.uiLook.progress.showsPercent { Text(L("Downloading…")).font(.system(size: 12)).foregroundColor(.secondary) }
         case .installing: UpdateBar(part: nil, width: 80); Text(L("Installing…")).font(.system(size: 12)).foregroundColor(.secondary)
         case .quitting: UpdateBar(part: nil, width: 80); Text(L("Closing %@…", app.name)).font(.system(size: 12)).foregroundColor(.secondary)
         case .removing: UpdateBar(part: nil, width: 80); Text(L("Removing…")).font(.system(size: 12)).foregroundColor(.secondary)

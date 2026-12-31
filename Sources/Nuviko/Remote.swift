@@ -76,6 +76,7 @@ final class QuietWindow: NSWindow {
                 await hub.install(app, version: chosen)
             } else { await hub.install(app) }
         case "update": await hub.updateAll()
+        case "installall": await hub.installAll()
         case "restore": if let app = app(1) { await hub.restorePrevious(app) }
         case "remove": if let app = app(1) { await hub.remove(app, withSettings: words.count > 2) }
         case "find": Search.shared.open(); Search.shared.query = words.dropFirst().joined(separator: " ")

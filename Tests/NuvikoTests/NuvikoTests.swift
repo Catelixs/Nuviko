@@ -67,6 +67,36 @@ struct NuvikoTests {
         #expect(["Velieko", "Curviko", "Widiko"].allSatisfy(all.contains))
     }
 
+    /// /break: a size no file can have made Nuviko crash, when adding up "Install all" or working out the limit.
+    @Test func impossibleSizesFromGitHubDoNotCrash() throws {
+        for size in ["9223372036854775807", "-9223372036854775808", "-1", "1e30", "\"5\"", "null"] {
+            let json = #"{"tag_name":"v1.0","assets":[{"name":"X.dmg","digest":"sha256:ab","size":SIZE,"download_count":SIZE,"browser_download_url":"https://github.com/catelixs/X/releases/download/v1.0/X.dmg"}]}"#
+                .replacingOccurrences(of: "SIZE", with: size)
+            guard let release = GitHub.release(from: Data(json.utf8), diskImage: "X.dmg") else { continue }
+            #expect((0...1_000_000_000_000).contains(release.size) && (0...1_000_000_000_000).contains(release.downloads), "\(size)")
+            #expect(Installer.maxBytes(release.size) > 0)
+            #expect((0..<1000).reduce(0) { sum, _ in sum + release.size } >= 0)
+        }
+    }
+
+    /// S-09: one app opens when it is ready; a few at the same time stay quiet, until the last one is done.
+    @Test func onlyASingleNewAppOpens() {
+        var new = NewInstalls()
+        func finish(_ app: String) -> Bool { new.finish(app) }
+        new.start("velieko")
+        #expect(finish("velieko"))
+        new.start("velieko"); new.start("curviko")
+        #expect(!finish("curviko"))
+        new.start("widiko")
+        #expect(!finish("velieko"))
+        #expect(!finish("widiko"), "the last of the group may not open either")
+        new.start("dockiko")
+        #expect(finish("dockiko"), "after the group it is as before")
+        new.start("ikooniko", together: true)
+        #expect(!finish("ikooniko"))
+        #expect(!finish("unknown"))
+    }
+
     /// /menstest: with the daily check off, the library said "Looking on GitHub…" forever.
     @Test @MainActor func nobodyLooksMeansNobodyLooks() {
         let hub = Hub.shared, was = AppSettings.shared.values.checksForUpdates
@@ -405,6 +435,27 @@ struct NuvikoTests {
         #expect(try files.contentsOfDirectory(atPath: Installer.previousVersions.path) == ["Keepiko 2.0.zip"])
         _ = try Installer.restorePrevious(name: "Keepiko", bundleID: id, at: app)
         #expect(Installer.version(of: app) == "2.0")
+    }
+
+    /// /stresstest: a forced quit in the middle of installing left the download and its attached disk image behind.
+    @Test func leftOversOfAStoppedInstallAreCleared() throws {
+        let files = FileManager.default
+        // A process that is over.
+        let over = Process()
+        over.executableURL = URL(fileURLWithPath: "/usr/bin/true")
+        try over.run()
+        over.waitUntilExit()
+        let left = Installer.workFolder(of: over.processIdentifier), busy = Installer.workFolder(), other = Installer.workFolder(of: getppid())
+        defer { for folder in [left, busy, other] { try? files.removeItem(at: folder) } }
+        for folder in [left, busy, other] { try files.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let image = left.appendingPathComponent("Testiko.dmg"), disk = left.appendingPathComponent("disk", isDirectory: true)
+        try files.moveItem(at: diskImage(bundleID: "io.github.catelixs.testiko", version: "1.0"), to: image)
+        try Installer.run("/usr/bin/hdiutil", ["attach", image.path, "-nobrowse", "-readonly", "-noautoopen", "-quiet", "-mountpoint", disk.path])
+        #expect(Installer.isMounted(disk))
+        Installer.clearLeftOvers()
+        #expect(!files.fileExists(atPath: left.path))
+        // An install that is going on, of this process or another one, is left alone.
+        #expect(files.fileExists(atPath: busy.path) && files.fileExists(atPath: other.path))
     }
 
     /// /break: the same checks as a download also hold for a kept version and for the disk image itself. A link that looks

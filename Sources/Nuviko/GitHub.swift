@@ -142,6 +142,9 @@ enum GitHub {
         }
     }
 
+    /// A number out of an answer. Never below zero or so large that adding a few of them up could crash Nuviko.
+    static func count(_ value: Any?) -> Int { min(max(value as? Int ?? 0, 0), 1_000_000_000_000) }
+
     private static func api(_ path: String) -> URL { URL(string: "https://api.github.com/repos/\(path)")! }
 
     /// The newest release with the disk image, nil when nothing was published yet.
@@ -174,7 +177,7 @@ enum GitHub {
         return Release(version: tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV ")), download: url, digest: digest ?? "",
                        date: (json["published_at"] as? String).flatMap { isoDate($0) },
                        notes: json["body"] as? String ?? "", page: (json["html_url"] as? String).flatMap(URL.init),
-                       downloads: file["download_count"] as? Int ?? 0, size: file["size"] as? Int ?? 0, isPrerelease: json["prerelease"] as? Bool == true)
+                       downloads: count(file["download_count"]), size: count(file["size"]), isPrerelease: json["prerelease"] as? Bool == true)
     }
 
     /// Every published version with the disk image, newest first. The same question as `stats`, so it is asked once.
@@ -190,14 +193,14 @@ enum GitHub {
         async let all = fetch(api("\(repository)/releases?per_page=100"))
         var stats = Stats()
         if let json = try await repo.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) {
-            stats.stars = json["stargazers_count"] as? Int ?? 0
-            stats.openIssues = json["open_issues_count"] as? Int ?? 0
+            stats.stars = count(json["stargazers_count"])
+            stats.openIssues = count(json["open_issues_count"])
             stats.lastPush = (json["pushed_at"] as? String).flatMap { isoDate($0) }
         }
         if let releases = try await all.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] }) {
             let published = releases.filter { $0["draft"] as? Bool != true }
             func dmgs(_ release: [String: Any]) -> Int {
-                (release["assets"] as? [[String: Any]] ?? []).filter { ($0["name"] as? String)?.hasSuffix(".dmg") == true }.reduce(0) { $0 + ($1["download_count"] as? Int ?? 0) }
+                (release["assets"] as? [[String: Any]] ?? []).filter { ($0["name"] as? String)?.hasSuffix(".dmg") == true }.reduce(0) { $0 + (count($1["download_count"])) }
             }
             stats.releases = published.count
             stats.downloads = published.reduce(0) { $0 + dmgs($1) }
@@ -217,13 +220,13 @@ enum GitHub {
         async let referrers = fetch(api("\(repository)/traffic/popular/referrers"))
         func object(_ data: Data?) -> [String: Any]? { data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } }
         guard let seen = object(try await views) else { return nil }
-        var traffic = Traffic(views: seen["count"] as? Int ?? 0, visitors: seen["uniques"] as? Int ?? 0)
+        var traffic = Traffic(views: count(seen["count"]), visitors: count(seen["uniques"]))
         traffic.daily = (seen["views"] as? [[String: Any]] ?? []).compactMap { day in
-            (day["timestamp"] as? String).flatMap { isoDate($0) }.map { Traffic.Day(date: $0, views: day["count"] as? Int ?? 0, visitors: day["uniques"] as? Int ?? 0) }
+            (day["timestamp"] as? String).flatMap { isoDate($0) }.map { Traffic.Day(date: $0, views: count(day["count"]), visitors: count(day["uniques"])) }
         }
-        if let copied = object(try? await clones) { (traffic.clones, traffic.cloners) = (copied["count"] as? Int ?? 0, copied["uniques"] as? Int ?? 0) }
+        if let copied = object(try? await clones) { (traffic.clones, traffic.cloners) = (count(copied["count"]), count(copied["uniques"])) }
         if let data = try? await referrers, let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
-            traffic.referrers = list.prefix(8).map { (name: $0["referrer"] as? String ?? "?", visitors: $0["uniques"] as? Int ?? 0) }
+            traffic.referrers = list.prefix(8).map { (name: $0["referrer"] as? String ?? "?", visitors: count($0["uniques"])) }
         }
         return traffic
     }

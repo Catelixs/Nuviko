@@ -104,6 +104,26 @@ enum Activity: Equatable {
     case downloading(Double), installing, quitting, removing
 }
 
+/// New apps that are being installed. One app opens when it is ready; with a few at the same time nothing opens, or
+/// every app would jump in front of the last one.
+struct NewInstalls {
+    private var busy: Set<String> = []
+    private var isTogether = false
+
+    /// `together`: chosen as a group, even when only one of them is left.
+    mutating func start(_ id: String, together: Bool = false) {
+        busy.insert(id)
+        if together || busy.count > 1 { isTogether = true }
+    }
+
+    /// Whether this app may open now. After the last one everything starts afresh.
+    mutating func finish(_ id: String) -> Bool {
+        guard busy.remove(id) != nil else { return false }
+        defer { if busy.isEmpty { isTogether = false } }
+        return !isTogether
+    }
+}
+
 /// All apps of the family on this Mac and on GitHub, and what is being done with them.
 final class Hub: ObservableObject {
     static let shared = Hub()
@@ -128,6 +148,7 @@ final class Hub: ObservableObject {
     @Published private(set) var lastCheckFailed = false
     @Published var message: String?
     /// The apps in the message that they are installed, while it is still there.
+    private var newInstalls = NewInstalls()
     private var welcomed: (names: [String], text: String?) = ([], nil)
     /// What went wrong with an app the last time, in plain words, until it is tried again.
     @Published private(set) var failures: [String: String] = [:]
@@ -147,6 +168,7 @@ final class Hub: ObservableObject {
 
     func start() {
         Installer.tidy()
+        DispatchQueue.global(qos: .utility).async { Installer.clearLeftOvers() }
         scan()
         let workspace = NSWorkspace.shared.notificationCenter
         // Apps that were installed, moved or removed by hand.
@@ -361,7 +383,7 @@ final class Hub: ObservableObject {
     }
 
     /// The newest version, or `chosen`: an older one from the version history.
-    @MainActor func install(_ app: CatalogApp, version chosen: GitHub.Release? = nil) async {
+    @MainActor func install(_ app: CatalogApp, version chosen: GitHub.Release? = nil, together: Bool = false) async {
         guard activity[app.id] == nil, let release = chosen ?? releases[app.id] else { return }
         // Offline the download cannot start: say so instead of an error halfway.
         guard NuvikoOnline.shared.isOnline else { message = L("You are offline. Installing and updating work again once you are online."); return }
@@ -386,6 +408,7 @@ final class Hub: ObservableObject {
             }
         }
         activity[app.id] = .downloading(0)
+        if existing == nil { newInstalls.start(app.id, together: together) }
         do {
             let place = try await Installer.install(name: app.name, bundleID: app.bundleID, release: release, replacing: existing) { [weak self] part in
                 if case .downloading = self?.activity[app.id] { self?.activity[app.id] = part < 1 ? .downloading(part) : .installing }
@@ -400,13 +423,14 @@ final class Hub: ObservableObject {
             AppSettings.shared.change { $0.held[app.id] = isOlder ? release.version : nil }
             if existing == nil {
                 welcome(app)
-                Installer.reopen(place, inBackground: false)
+                if newInstalls.finish(app.id) { Installer.reopen(place, inBackground: false) }
             } else {
                 message = L("%@ is updated to version %@.", app.name, release.version)
                 if wasOpen { Installer.reopen(place, inBackground: true) }
             }
         } catch {
             activity[app.id] = nil
+            _ = newInstalls.finish(app.id)
             fail(app, category, error, from: old, to: release.version)
             if wasOpen, let existing { Installer.reopen(existing, inBackground: true) }
         }
@@ -456,6 +480,21 @@ final class Hub: ObservableObject {
     func clearHistory() {
         history = []
         try? FileManager.default.removeItem(at: Self.historyFile)
+    }
+
+    /// What "Install all" installs: the apps you see that are not on this Mac yet and not on their way.
+    var missing: [(app: CatalogApp, release: GitHub.Release)] {
+        arranged.compactMap { app in
+            guard activity[app.id] == nil, case .notInstalled(let release) = state(app) else { return nil }
+            return (app, release)
+        }
+    }
+
+    /// All of them at the same time; nothing opens by itself.
+    @MainActor func installAll() async {
+        await withTaskGroup(of: Void.self) { group in
+            for (app, _) in missing { group.addTask { await self.install(app, together: true) } }
+        }
     }
 
     @MainActor func updateAll() async {

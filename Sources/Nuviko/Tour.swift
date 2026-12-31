@@ -47,6 +47,7 @@ final class Tour: ObservableObject {
             switch self {
             case .welcome: return L("Nuviko installs, opens and updates all apps of the family. Shall I show you around? It takes less than a minute.")
             case .list: return L("Click Install and the app is on your Mac in a moment, without the warning of macOS. The small menu on an app has more, such as removing it.")
+            case .summary where Hub.shared.isWelcoming: return L("Once you have apps, you see here whether there are new versions. One click updates them all; open apps are closed first and come back by themselves.")
             case .summary: return L("Here you see whether there are new versions. One click updates them all; open apps are closed first and come back by themselves.")
             case .look: return L("Click a theme and you see it right away: the same nine themes as the other apps. One button takes everything back to the standard look.")
             case .ready: return L("Nuviko keeps an eye out from the menu bar, and tells you when there is something new. Your apps and their settings stay as they are.")
@@ -74,7 +75,8 @@ final class Tour: ObservableObject {
 
     func finish() {
         step = nil
-        Navigation.shared.tab = .home
+        // Without apps the first thing to do is choosing one.
+        Navigation.shared.tab = Hub.shared.isWelcoming ? .library : .home
         AppSettings.shared.change { $0.knowsBasics = true }
     }
 
