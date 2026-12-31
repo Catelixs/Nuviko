@@ -64,7 +64,7 @@ struct LookPage: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).accessibilityLabel(theme.title)
+                .buttonStyle(.plain).accessibilityLabel(theme.title).accessibilityAddTraits(theme == settings.values.uiTheme ? .isSelected : [])
             }
         }
         HStack {
@@ -83,10 +83,10 @@ struct LookPage: View {
             Text(L("Progress bar")).font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading).spot(L("Progress bar"))
             Note(L("How far an install or update is. The example shows how it looks."))
             ProgressPreview(look: bar).padding(.vertical, 2)
-            Row(L("Shape")) { segments(bind(\.progress.shape), ProgressLook.Shape.allCases.map { ($0, $0.title) }) }
-            if bar.shape == .shapes { Row(L("Kind")) { segments(bind(\.progress.pieces), ProgressLook.Pieces.allCases.map { ($0, $0.title) }) } }
+            Row(L("Shape")) { segments(L("Shape"), bind(\.progress.shape), ProgressLook.Shape.allCases.map { ($0, $0.title) }) }
+            if bar.shape == .shapes { Row(L("Kind")) { segments(L("Kind"), bind(\.progress.pieces), ProgressLook.Pieces.allCases.map { ($0, $0.title) }) } }
             if bar.shape.canWave { SwitchRow(L("Wavy"), bind(\.progress.wavy)) }
-            Row(L("Colour")) { segments(bind(\.progress.fill), ProgressLook.Fill.allCases.map { ($0, $0.title) }) }
+            Row(L("Colour")) { segments(L("Colour"), bind(\.progress.fill), ProgressLook.Fill.allCases.map { ($0, $0.title) }) }
             if bar.fill == .own { HStack(spacing: 4) { colours(bind(\.progress.colour)) } }
             if bar.fill == .gradient {
                 HStack(spacing: 4) { Text(L("From")).font(.system(size: 12)).foregroundColor(.secondary).frame(width: 36, alignment: .leading); colours(bind(\.progress.colour)) }
@@ -230,7 +230,7 @@ struct LookPage: View {
                         Button(L("Share as a file…")) { share(item) }
                         Button(L("Remove"), role: .destructive) { settings.change { $0.savedStyles.removeAll { $0.id == item.id } } }
                     } label: { Image(systemName: "ellipsis.circle") }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L("More"))
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L("More")).accessibilityLabel(L("More"))
                 }
             }
             if let styleProblem { Text(styleProblem).font(.system(size: 12)).foregroundColor(.red) }
@@ -272,13 +272,13 @@ struct LookPage: View {
         settings.change { $0.savedStyles.append(item); $0.uiTheme = item.uiTheme; $0.uiAppearance = item.uiAppearance; $0.uiLook = item.uiLook }
     }
 
-    private func segments<Value: Hashable>(_ value: Binding<Value>, _ options: [(Value, String)]) -> some View {
-        Picker("", selection: value) { ForEach(options, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
+    private func segments<Value: Hashable>(_ title: String, _ value: Binding<Value>, _ options: [(Value, String)]) -> some View {
+        Picker(title, selection: value) { ForEach(options, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
     }
 
     @ViewBuilder private func colours(_ value: Binding<String>) -> some View {
         ForEach(UILook.colours, id: \.self) { hex in
-            Swatch(colours: [Color(hex: hex), Color(hex: hex)], isSelected: value.wrappedValue == hex, title: hex) { value.wrappedValue = hex }
+            Swatch(colours: [Color(hex: hex), Color(hex: hex)], isSelected: value.wrappedValue == hex, title: UILook.name(of: hex)) { value.wrappedValue = hex }
             Spacer(minLength: 0)
         }
         ColorPicker(L("Own colour"), selection: Binding(

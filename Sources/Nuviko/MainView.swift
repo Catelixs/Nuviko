@@ -10,10 +10,11 @@ struct MainView: View {
     @ObservedObject private var access = DevAccess.shared
     @ObservedObject private var search = Search.shared
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Local private var mood: WallpaperMood?
 
     var body: some View {
-        let style = Style(settings.values, dark: colorScheme == .dark, mood: mood)
+        let style = Style(settings.values, dark: colorScheme == .dark, mood: mood, solid: isSolid)
         HStack(spacing: 0) {
             Sidebar(hub: hub, navigation: navigation).frame(width: 210)
             Rectangle().fill(Color(nsColor: style.border)).frame(width: 1)
@@ -58,6 +59,14 @@ struct MainView: View {
         .onChange(of: access.isUnlocked) { _ in if !Tab.visible.contains(navigation.tab) { navigation.tab = .settings } }
         // Every text is made again in the new language.
         .id(settings.values.language)
+    }
+
+    private var isSolid: Bool {
+        #if DEBUG
+        // To see it without changing the settings of the Mac.
+        if ProcessInfo.processInfo.environment["NUVIKO_SOLID"] == "1" { return true }
+        #endif
+        return reduceTransparency
     }
 
     private var isWelcome: Bool { navigation.tab == .home && hub.isWelcoming }

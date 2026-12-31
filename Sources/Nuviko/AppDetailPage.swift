@@ -11,6 +11,8 @@ struct AppDetailPage: View {
     @Local private var historyFailed = false
     @Local private var installedSize: Int64?
     @Local private var asksRestore = false
+    /// Pictures that did not load. Kept here, because the row of pictures itself is gone when none of them loaded.
+    @Local private var failedPictures: Set<URL> = []
 
     var body: some View {
         let state = hub.state(app)
@@ -29,7 +31,7 @@ struct AppDetailPage: View {
                     }
                     Spacer(minLength: 0)
                 }
-                if !app.screenshotURLs.isEmpty { Screenshots(urls: app.screenshotURLs, fallback: app.fallbackScreenshotURLs) }
+                if !app.screenshotURLs.isEmpty { Screenshots(urls: app.screenshotURLs, fallback: app.fallbackScreenshotURLs, name: app.name, failed: $failedPictures) }
                 HStack(alignment: .top, spacing: 16) {
                     VStack(alignment: .leading, spacing: 16) {
                         SettingsGroup(L("About %@", app.name)) {
@@ -56,7 +58,11 @@ struct AppDetailPage: View {
         }
         .task(id: app.id) { await load() }
         // Back online: what could not be loaded comes by itself.
-        .onChange(of: online.isOnline) { isOnline in if isOnline, historyFailed { Task { await loadHistory() } } }
+        .onChange(of: online.isOnline) { isOnline in
+            guard isOnline else { return }
+            failedPictures = []
+            if historyFailed { Task { await loadHistory() } }
+        }
     }
 
     // MARK: Facts
@@ -94,7 +100,7 @@ struct AppDetailPage: View {
         SettingsGroup(L("Version history")) {
             if historyFailed {
                 if online.isOnline {
-                    Row(L("GitHub could not be reached")) { Button(L("Try again")) { Task { await loadHistory() } } }
+                    Row(L("GitHub could not be reached")) { Button(L("Try again")) { failedPictures = []; Task { await loadHistory() } } }
                 } else {
                     OfflineNotice(.other(en: "The older versions show again once you are online.", nl: "De oudere versies staan hier weer zodra je online bent."), dutch: Translations.language == "nl")
                 }
@@ -195,7 +201,7 @@ private struct VersionRow: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).accessibilityValue(isOpen ? L("Unfolded") : L("Folded"))
             .confirmationDialog(L("Install %@ %@?", app.name, release.version), isPresented: $asks) {
                 Button(L("Install this version")) { Task { await hub.install(app, version: release) } }
                 Button(L("Cancel"), role: .cancel) {}
@@ -219,8 +225,9 @@ private struct VersionRow: View {
 private struct Screenshots: View {
     let urls: [URL]
     var fallback: [URL] = []
+    let name: String
+    @Binding var failed: Set<URL>
     @Environment(\.style) private var style
-    @Local private var failed: Set<URL> = []
 
     var body: some View {
         // A picture that does not load is replaced by the English one at the same place, or left out.
@@ -232,15 +239,18 @@ private struct Screenshots: View {
         if !shown.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    ForEach(shown, id: \.self) { url in
+                    ForEach(Array(shown.enumerated()), id: \.element) { index, url in
                         WebPicture(url: url) { phase in
                             switch phase {
                             case .shown(let image):
-                                Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                                    .clipShape(style.shape(0.6))
-                                    .overlay(style.shape(0.6).strokeBorder(Color(nsColor: style.border), lineWidth: 1))
-                                    .onTapGesture { NSWorkspace.shared.open(url) }
-                                    .help(L("Open larger"))
+                                Button { NSWorkspace.shared.open(url) } label: {
+                                    Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                                        .clipShape(style.shape(0.6))
+                                        .overlay(style.shape(0.6).strokeBorder(Color(nsColor: style.border), lineWidth: 1))
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain).help(L("Open larger"))
+                                .accessibilityLabel(L("Picture %d of %@", index + 1, name)).accessibilityHint(L("Open larger"))
                             case .failed:
                                 Color.clear.frame(width: 1).onAppear { failed.insert(url) }
                             case .loading:

@@ -558,6 +558,24 @@ struct NuvikoTests {
         }
     }
 
+    @Test func reduceTransparencyMakesTheWindowSolid() {
+        for theme in UITheme.allCases {
+            for dark in [true, false] {
+                var values = Preferences()
+                values.uiTheme = theme
+                let usual = Style(values, dark: dark, mood: nil), solid = Style(values, dark: dark, mood: nil, solid: true)
+                #expect(usual.isTranslucent == (theme == .blur), "\(theme)")
+                #expect(!solid.isTranslucent && solid.colours.allSatisfy { $0.alphaComponent == 1 }, "\(theme)")
+                #expect(solid.box == usual.box && solid.accent == usual.accent, "\(theme)")
+            }
+        }
+    }
+
+    @Test func everyReadyMadeColourHasAName() {
+        for hex in UILook.colours { #expect(!UILook.name(of: hex).hasPrefix("#"), "\(hex)") }
+        #expect(Set(UILook.colours.map { UILook.name(of: $0) }).count == UILook.colours.count)
+    }
+
     @Test func everyAppHasItsTextsAndPictures() {
         for app in Catalog.builtIn {
             #expect(app.features["en"]?.count == app.features["nl"]?.count && app.features["en"]?.isEmpty == false, "\(app.name)")

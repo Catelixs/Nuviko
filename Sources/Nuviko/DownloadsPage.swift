@@ -68,7 +68,7 @@ private struct VersionBars: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).accessibilityValue(isOpen ? L("Unfolded") : L("Folded"))
             if isOpen {
                 ForEach(versions) { version in
                     HStack(spacing: 10) {

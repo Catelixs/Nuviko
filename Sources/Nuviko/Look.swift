@@ -48,6 +48,19 @@ struct UILook: Codable, Equatable {
     /// What a colour follows when it is not one of your own ("#RRGGBB").
     static let theme = "theme", wallpaper = "wallpaper"
     static let colours = ["#0A84FF", "#A45CFF", "#FF5CA8", "#FF5A52", "#FF9F2E", "#FFD43B", "#34C76A"]
+    /// What a ready-made colour is called, for the tooltip and VoiceOver.
+    static func name(of hex: String) -> String {
+        switch hex {
+        case "#0A84FF": return L("Blue")
+        case "#A45CFF": return L("Purple")
+        case "#FF5CA8": return L("Pink")
+        case "#FF5A52": return L("Red")
+        case "#FF9F2E": return L("Orange")
+        case "#FFD43B": return L("Yellow")
+        case "#34C76A": return L("Green")
+        default: return hex
+        }
+    }
     static let cornerRange = 0.0...24.0, pictureRange = 110.0...240.0
 
     enum Background: String, Codable, CaseIterable {
@@ -461,8 +474,10 @@ struct Style {
 
     init() {}
 
-    init(_ settings: Preferences, dark: Bool, mood: WallpaperMood?) {
+    /// `solid`: "Reduce transparency" of macOS is on, so nothing shines through the window.
+    init(_ settings: Preferences, dark: Bool, mood: WallpaperMood?, solid: Bool = false) {
         self.init(settings.uiTheme, dark: dark)
+        if solid { isTranslucent = false }
         let look = settings.uiLook, c = Self.c
         corners = look.corners
         pictures = look.pictures
