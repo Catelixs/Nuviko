@@ -27,10 +27,17 @@ Een app mag eigen berichten hebben, met zijn eigen naam ervoor. Hij noemt de fun
 | `io.github.catelixs.velieko.previous` | Dockiko → Velieko | – | – | `wallpaper` |
 | `io.github.catelixs.velieko.pause` | Dockiko → Velieko | – | – | `wallpaper` |
 | `io.github.catelixs.velieko.colours` | Velieko → iedereen | – | `colours`: tot 5 hexkleuren met komma's (`#1A2B3C,#…`) | `wallpaper` |
+| `io.github.catelixs.ikooniko.open-app` | Dockiko → Ikooniko | bundle ID van een app | – | `open-app` |
+| `io.github.catelixs.ikooniko.open-group` | Dockiko → Ikooniko | UUID van een groep in Dockiko | – | `open-group` |
 
 - `next`, `previous` en `pause` zijn alleen opdrachten, zonder waarden: Velieko reageert hooguit één keer per seconde.
 - Velieko stuurt `colours` als de achtergrond verandert (ook bij een video, met de kleuren van het beeld), nooit vaker dan
   één keer per seconde. Een app die de kleuren gebruikt, neemt alleen geldige hexkleuren aan en negeert de rest.
+- `open-app` en `open-group` (Dockiko 0.2.0 en Ikooniko 0.3.0) kiezen alleen iets in het venster van Ikooniko; er verandert
+  nooit een icoon door een bericht. Ikooniko zoekt de map van een groep zelf, het bericht bevat dus nooit een pad. Ongeldig of
+  onbekend: er gebeurt niets.
+- Zo vraagt Dockiko het: Ikooniko openen, `nuviko.hello` sturen, hooguit 10 seconden wachten op `here` met de functie in
+  `features`, en dan één keer het bericht.
 - Een app die wil weten wie er is, mag zelf `io.github.catelixs.nuviko.hello` sturen en luisteren naar `here`.
 
 ## Veiligheid
@@ -54,8 +61,7 @@ NuvikoLink.start(isOn: !AppInfo.isTest, theme: { AppSettings.shared.values.uiThe
 }
 ```
 
-`isOn: false` in tests, zodat een test nooit de echte Nuviko antwoordt. Zo staat het nu in Velieko, Curviko, Widiko en
-Ikooniko; gebruikers krijgen het met de volgende release van elke app.
+`isOn: false` in tests, zodat een test nooit de echte Nuviko antwoordt. Zo staat het in elke app van de familie.
 
 ## Een nieuwe functie toevoegen
 
