@@ -6,6 +6,8 @@
 
 **All our Mac apps in one place.**
 
+[![The 2027 update is out: a calm new look for every app](https://img.shields.io/badge/✨%202027%20update-out%20now-8b5cf6?style=for-the-badge)](https://github.com/Catelixs/Nuviko/releases/latest)
+
 [![Download Nuviko](https://img.shields.io/github/v/release/Catelixs/Nuviko?style=for-the-badge&label=Download&color=1d6dff)](https://github.com/Catelixs/Nuviko/releases/latest/download/Nuviko.dmg)
 [![macOS 13 or newer](https://img.shields.io/badge/macOS-13%2B-14152b?style=for-the-badge&logo=apple&logoColor=white)](#install)
 [![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/catelixs)
