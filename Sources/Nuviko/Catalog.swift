@@ -150,14 +150,14 @@ enum Catalog {
                    summary: ["en": "A Dock of your own, with looks, animations and tidy groups, next to the Dock of your Mac or in its place.",
                              "nl": "Een Dock van jezelf, met looks, animaties en nette groepjes, naast de Dock van je Mac of in plaats daarvan."],
                    minimumSystem: "13.0", symbol: "dock.rectangle", colours: ["#FFC83D", "#FF6A3D"],
-                   features: ["en": ["Ready-made looks with one click, or your own colours", "Icons that wave, tilt or glow under your mouse",
-                                     "Folders, lines and labels to keep your apps tidy", "Profiles, for example for work and free time",
+                   features: ["en": ["Ready-made looks with one click, or your own colours", "The real glass of macOS (from macOS 26)", "Icons that wave, tilt or glow under your mouse",
+                                     "Folders, lines and labels to keep your apps tidy", "A Trash that shows how full it is", "Profiles, for example for work and free time",
                                      "A search bar for apps, files and sums"],
-                              "nl": ["Kant-en-klare looks met één klik, of je eigen kleuren", "Iconen die golven, kantelen of gloeien onder je muis",
-                                     "Mappen, streepjes en labels om je apps netjes te houden", "Profielen, bijvoorbeeld voor werk en vrije tijd",
+                              "nl": ["Kant-en-klare looks met één klik, of je eigen kleuren", "Het echte glas van macOS (vanaf macOS 26)", "Iconen die golven, kantelen of gloeien onder je muis",
+                                     "Mappen, streepjes en labels om je apps netjes te houden", "Een prullenmand die laat zien hoe vol hij is", "Profielen, bijvoorbeeld voor werk en vrije tijd",
                                      "Een zoekbalk voor apps, bestanden en sommen"]],
-                   screenshots: ["en": ["looks", "hover", "tidy"].map { raw("Dockiko", "docs/images/readme/\($0)-en.svg") },
-                                 "nl": ["looks", "hover", "tidy"].map { raw("Dockiko", "docs/images/readme/\($0)-nl.svg") }], megabytes: 6)
+                   screenshots: ["en": ["looks", "hover", "window"].map { raw("Dockiko", "docs/images/readme/\($0)-en.svg") },
+                                 "nl": ["looks", "hover", "window"].map { raw("Dockiko", "docs/images/readme/\($0)-nl.svg") }], megabytes: 7)
     ]
 
     private static func raw(_ repository: String, _ path: String) -> String {
